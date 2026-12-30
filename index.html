@@ -778,8 +778,8 @@
 
           <div class="form-row">
             <div class="form-field">
-              <label for="stu-email">Email Address</label>
-              <input id="stu-email" name="email" type="email" placeholder="you@example.com" autocomplete="email">
+              <label for="stu-email">Email Address <span>*</span></label>
+<input id="stu-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
             </div>
             <div class="form-field">
               <label for="stu-course">Selected Course <span>*</span></label>
@@ -823,21 +823,20 @@
           <p class="form-error" id="form-error" role="alert" hidden></p>
 
           <button class="btn btn-primary modal-submit" type="submit">Send Details to Admin <span aria-hidden="true">↗</span></button>
-          <p class="form-hint">Submitting opens your email app pre-filled with these details addressed to <strong>enquiry@aiunitlabs.in</strong>.</p>
+          <p class="form-hint">Your enquiry will be submitted directly to AIUN IT LABS. Our team will contact you shortly.</p>
         </form>
       </div>
 
       <div class="modal-success" id="modal-success-view" hidden>
-        <div class="success-icon" aria-hidden="true">✓</div>
-        <h3>Details Ready to Send</h3>
-        <p>Your enquiry for <strong id="success-course"></strong> has been prepared for <strong>enquiry@aiunitlabs.in</strong>. If your email app didn't open automatically, copy the summary below or call us directly.</p>
-        <pre class="success-summary" id="success-summary"></pre>
-        <div class="success-actions">
-          <button class="btn btn-primary" type="button" id="copy-details-btn">Copy Details</button>
-          <a class="btn btn-lotus" id="resend-mailto" href="mailto:enquiry@aiunitlabs.in">Open Email App ↗</a>
-          <button class="btn btn-ghost" type="button" id="modal-done-btn">Close</button>
-        </div>
-      </div>
+  <div class="success-icon" aria-hidden="true">✓</div>
+  <h3>Enquiry Submitted Successfully!</h3>
+  <p>Thank you for contacting AIUN IT LABS. Your course enquiry has been received successfully. Our team will contact you shortly.</p>
+  <pre class="success-summary" id="success-summary"></pre>
+  <div class="success-actions">
+    <button class="btn btn-primary" type="button" id="copy-details-btn">Copy Details</button>
+    <button class="btn btn-ghost" type="button" id="modal-done-btn">Close</button>
+  </div>
+</div>
     </div>
   </div>
 
