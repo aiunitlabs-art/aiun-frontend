@@ -3185,3 +3185,28 @@ body.modal-open {
 .internship-form-error { margin: 0 0 12px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--lotus-050); color: var(--lotus-700); font-size: 13px; font-weight: 600; }
 @media (max-width: 850px) { .internship-layout { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .internship-form .form-row { grid-template-columns: 1fr; } }
+
+
+/* AICTE internship application visibility and submission feedback */
+.hero-internship-cta {
+  display: inline-flex;
+  margin-top: 16px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+}
+.internship-form-status {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #9bd7b0;
+  border-radius: 12px;
+  background: #effaf2;
+  color: #176534;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+.internship-submit:disabled {
+  opacity: .7;
+  cursor: wait;
+}

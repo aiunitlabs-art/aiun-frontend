@@ -481,41 +481,81 @@
   }
 
 
-  // Internship application form: prepares a message to the HR inbox.
+  // Internship application form: submits directly to the AIUN backend.
   const internshipForm = document.getElementById('internship-application-form');
   if (internshipForm) {
     const internshipError = document.getElementById('internship-form-error');
-    internshipForm.addEventListener('submit', (event) => {
+    const internshipStatus = document.getElementById('internship-form-status');
+    const internshipSubmit = internshipForm.querySelector('button[type="submit"]');
+    const API_BASE_URL = 'https://aiun-backend.onrender.com';
+
+    internshipForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const data = new FormData(internshipForm);
       const required = ['name', 'phone', 'email', 'college', 'qualification', 'area'];
       const missing = required.find((field) => !String(data.get(field) || '').trim());
+
       if (missing) {
         internshipError.textContent = 'Please complete all required fields before submitting.';
         internshipError.hidden = false;
+        if (internshipStatus) internshipStatus.hidden = true;
         internshipForm.elements[missing].focus();
         return;
       }
+
       const email = String(data.get('email')).trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         internshipError.textContent = 'Please enter a valid email address.';
         internshipError.hidden = false;
+        if (internshipStatus) internshipStatus.hidden = true;
         internshipForm.elements.email.focus();
         return;
       }
+
+      const payload = {
+        fullName: String(data.get('name') || '').trim(),
+        phone: String(data.get('phone') || '').trim(),
+        email,
+        college: String(data.get('college') || '').trim(),
+        qualification: String(data.get('qualification') || '').trim(),
+        year: String(data.get('year') || '').trim(),
+        area: String(data.get('area') || '').trim(),
+        duration: String(data.get('duration') || '').trim(),
+        message: String(data.get('message') || '').trim()
+      };
+
       internshipError.hidden = true;
-      const labels = [
-        ['Student Name', 'name'], ['Mobile Number', 'phone'], ['Email Address', 'email'],
-        ['College / Institution', 'college'], ['Course / Qualification', 'qualification'],
-        ['Year of Study', 'year'], ['Preferred Internship Area', 'area'],
-        ['Preferred Duration', 'duration'], ['Additional Details', 'message']
-      ];
-      const body = ['New Internship Application — AIUN IT LABS LLP', ''].concat(
-        labels.map(([label, key]) => `${label}: ${String(data.get(key) || 'Not provided').trim()}`)
-      ).join('\n');
-      const subject = encodeURIComponent(`Internship Application - ${String(data.get('name')).trim()}`);
-      const mailto = `mailto:hr@aiunitlabs.in?subject=${subject}&body=${encodeURIComponent(body)}`;
-      window.location.href = mailto;
+      if (internshipStatus) internshipStatus.hidden = true;
+      internshipSubmit.disabled = true;
+      internshipSubmit.dataset.originalText = internshipSubmit.textContent;
+      internshipSubmit.textContent = 'Submitting application…';
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/applications`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Unable to submit your application. Please try again.');
+        }
+
+        internshipForm.reset();
+        if (internshipStatus) {
+          internshipStatus.textContent = 'Application submitted successfully! Your application reference is ' +
+            result.applicationId + '. Our team will contact you after reviewing your details.';
+          internshipStatus.hidden = false;
+        }
+        internshipStatus?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (error) {
+        internshipError.textContent = error.message ||
+          'We could not submit your application. Please check your internet connection and try again.';
+        internshipError.hidden = false;
+      } finally {
+        internshipSubmit.disabled = false;
+        internshipSubmit.textContent = 'Submit Internship Application ↗';
+      }
     });
   }
 
