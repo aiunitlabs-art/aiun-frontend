@@ -409,60 +409,115 @@
       }
     });
 
-    enquiryForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const name = (enquiryForm.elements.name.value || '').trim();
-      const phone = (enquiryForm.elements.phone.value || '').trim();
-      const email = (enquiryForm.elements.email.value || '').trim();
-      const course = (enquiryForm.elements.course.value || '').trim();
-      const language = (enquiryForm.elements.language.value || '').trim();
-      const level = (enquiryForm.elements.level.value || '').trim();
-      const note = (enquiryForm.elements.note.value || '').trim();
 
-      if (!name || !phone) {
-        formError.textContent = 'Please enter your full name and phone number.';
-        formError.hidden = false;
-        (!name ? enquiryForm.elements.name : enquiryForm.elements.phone).focus();
-        return;
+enquiryForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const name = (enquiryForm.elements.name.value || '').trim();
+  const phone = (enquiryForm.elements.phone.value || '').trim();
+  const email = (enquiryForm.elements.email.value || '').trim();
+  const course = (enquiryForm.elements.course.value || '').trim();
+  const language = (enquiryForm.elements.language.value || '').trim();
+  const level = (enquiryForm.elements.level.value || '').trim();
+  const note = (enquiryForm.elements.note.value || '').trim();
+
+  if (!name || !phone) {
+    formError.textContent = 'Please enter your full name and phone number.';
+    formError.hidden = false;
+    (!name ? enquiryForm.elements.name : enquiryForm.elements.phone).focus();
+    return;
+  }
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    formError.textContent = 'Please enter a valid email address.';
+    formError.hidden = false;
+    enquiryForm.elements.email.focus();
+    return;
+  }
+
+  formError.hidden = true;
+
+  const latestSummaryLines = [
+    'New Student Course Enquiry — AIUN IT LABS LLP',
+    `Course: ${course}`,
+    `Student Name: ${name}`,
+    `Phone Number: ${phone}`,
+    `Email: ${email}`,
+    `Preferred Language: ${language}`,
+    `Experience Level: ${level}`,
+    `Message / Timing: ${note || 'None'}`
+  ];
+
+  latestSummary = latestSummaryLines.join('\n');
+
+  const payload = {
+    name,
+    email,
+    phone,
+    enquiryType: `Course Enquiry - ${course}`,
+    message: [
+      `Course: ${course}`,
+      `Preferred Language: ${language}`,
+      `Experience Level: ${level}`,
+      `Message / Timing: ${note || 'None'}`
+    ].join('\n')
+  };
+
+  const submitButton = enquiryForm.querySelector('button[type="submit"]');
+  const originalButtonText = submitButton ? submitButton.textContent : '';
+
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = 'Submitting...';
+  }
+
+  try {
+    const response = await fetch(
+      'https://aiun-backend.onrender.com/api/enquiries',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
       }
+    );
 
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        formError.textContent = 'Please enter a valid email address or leave it blank.';
-        formError.hidden = false;
-        enquiryForm.elements.email.focus();
-        return;
-      }
+    const result = await response.json().catch(() => ({}));
 
-      formError.hidden = true;
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || 'Unable to submit your enquiry. Please try again.');
+    }
 
-      const lines = [
-        `New Student Course Enquiry — AIUN IT LABS LLP`,
-        `----------------------------------------`,
-        `Course: ${course}`,
-        `Student Name: ${name}`,
-        `Phone Number: ${phone}`,
-        `Email: ${email || 'Not provided'}`,
-        `Preferred Language: ${language}`,
-        `Experience Level: ${level}`,
-        `Message / Timing: ${note || 'None'}`
-      ];
-      latestSummary = lines.join('\n');
+    if (successCourse) successCourse.textContent = course;
+    if (successSummary) successSummary.textContent = latestSummary;
 
+    if (resendMailto) {
       const subject = encodeURIComponent(`Course Enquiry: ${course} - ${name}`);
       const body = encodeURIComponent(latestSummary);
-      const mailtoUrl = `mailto:services@aiunitlabs.com?subject=${subject}&body=${body}`;
+      resendMailto.href = `mailto:services@aiunitlabs.com?subject=${subject}&body=${body}`;
+    }
 
-      if (successCourse) successCourse.textContent = course;
-      if (successSummary) successSummary.textContent = latestSummary;
-      if (resendMailto) resendMailto.setAttribute('href', mailtoUrl);
-      if (copyDetailsBtn) copyDetailsBtn.textContent = 'Copy Details';
+    if (copyDetailsBtn) copyDetailsBtn.textContent = 'Copy Details';
 
-      if (modalFormView) modalFormView.hidden = true;
-      if (modalSuccessView) modalSuccessView.hidden = false;
+    if (modalFormView) modalFormView.hidden = true;
+    if (modalSuccessView) modalSuccessView.hidden = false;
 
-      window.location.href = mailtoUrl;
-      enquiryForm.reset();
-    });
+    enquiryForm.reset();
+
+  } catch (error) {
+    formError.textContent = error.message ||
+      'Unable to submit your enquiry. Please try again.';
+    formError.hidden = false;
+
+  } finally {
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalButtonText;
+    }
+  }
+});
+
 
     if (copyDetailsBtn) {
       copyDetailsBtn.addEventListener('click', () => {
