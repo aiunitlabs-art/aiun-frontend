@@ -479,4 +479,44 @@
       });
     }
   }
+
+
+  // Internship application form: prepares a message to the HR inbox.
+  const internshipForm = document.getElementById('internship-application-form');
+  if (internshipForm) {
+    const internshipError = document.getElementById('internship-form-error');
+    internshipForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(internshipForm);
+      const required = ['name', 'phone', 'email', 'college', 'qualification', 'area'];
+      const missing = required.find((field) => !String(data.get(field) || '').trim());
+      if (missing) {
+        internshipError.textContent = 'Please complete all required fields before submitting.';
+        internshipError.hidden = false;
+        internshipForm.elements[missing].focus();
+        return;
+      }
+      const email = String(data.get('email')).trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        internshipError.textContent = 'Please enter a valid email address.';
+        internshipError.hidden = false;
+        internshipForm.elements.email.focus();
+        return;
+      }
+      internshipError.hidden = true;
+      const labels = [
+        ['Student Name', 'name'], ['Mobile Number', 'phone'], ['Email Address', 'email'],
+        ['College / Institution', 'college'], ['Course / Qualification', 'qualification'],
+        ['Year of Study', 'year'], ['Preferred Internship Area', 'area'],
+        ['Preferred Duration', 'duration'], ['Additional Details', 'message']
+      ];
+      const body = ['New Internship Application — AIUN IT LABS LLP', ''].concat(
+        labels.map(([label, key]) => `${label}: ${String(data.get(key) || 'Not provided').trim()}`)
+      ).join('\n');
+      const subject = encodeURIComponent(`Internship Application - ${String(data.get('name')).trim()}`);
+      const mailto = `mailto:hr@aiunitlabs.in?subject=${subject}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailto;
+    });
+  }
+
 })();

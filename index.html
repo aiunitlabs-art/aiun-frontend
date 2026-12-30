@@ -41,6 +41,7 @@
       <a href="#about">Company</a>
       <a href="#services">Services</a>
       <a href="#courses">Training</a>
+      <a href="#internships">Internships</a>
       <a class="navbutton" href="#contact">Contact us <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
@@ -570,6 +571,118 @@
         <div class="course-note reveal">
           <p>Course fees and batch schedules may change. Please contact our team to confirm current availability before registration.</p>
           <button class="course-cta course-cta-btn" type="button" data-course="">Enquire about a course <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Internship Opportunities -->
+    <section class="section internship-section" id="internships" aria-labelledby="internship-title">
+      <div class="container">
+        <div class="section-title reveal">
+          <div class="kicker">06 / CAREER DEVELOPMENT</div>
+          <h2 id="internship-title">Learn by doing.<br><em>Apply for an internship.</em></h2>
+          <p>Explore practical learning opportunities with AIUN IT LABS LLP. Students can submit their details using the application form below.</p>
+        </div>
+
+        <div class="internship-layout reveal">
+          <div class="internship-intro">
+            <span class="internship-eyebrow">STUDENT OPPORTUNITIES</span>
+            <h3>Take your first step into the professional world.</h3>
+            <p>Share your academic details, area of interest and preferred internship duration. Our team will review your application and contact you about suitable opportunities.</p>
+            <ul class="internship-points">
+              <li>Practical, project-oriented learning</li>
+              <li>Opportunities aligned with your area of study</li>
+              <li>Guidance from the AIUN IT LABS team</li>
+            </ul>
+            <p class="internship-contact">For questions: <a href="mailto:hr@aiunitlabs.in">hr@aiunitlabs.in</a></p>
+          </div>
+
+          <form class="internship-form" id="internship-application-form" novalidate>
+            <div class="internship-form-heading">
+              <span>INTERNSHIP APPLICATION</span>
+              <h3>Student information</h3>
+              <p>Fields marked * are required.</p>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="intern-name">Full Name <span>*</span></label>
+                <input id="intern-name" name="name" type="text" placeholder="Enter your full name" required autocomplete="name">
+              </div>
+              <div class="form-field">
+                <label for="intern-phone">Mobile Number <span>*</span></label>
+                <input id="intern-phone" name="phone" type="tel" placeholder="Enter your mobile number" required autocomplete="tel">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="intern-email">Email Address <span>*</span></label>
+                <input id="intern-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+              </div>
+              <div class="form-field">
+                <label for="intern-college">College / Institution <span>*</span></label>
+                <input id="intern-college" name="college" type="text" placeholder="Enter college name" required>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="intern-qualification">Course / Qualification <span>*</span></label>
+                <select id="intern-qualification" name="qualification" required>
+                  <option value="">Select your course</option>
+                  <option>B.Tech / B.E.</option>
+                  <option>BCA / MCA</option>
+                  <option>B.Sc / M.Sc</option>
+                  <option>B.Com / M.Com</option>
+                  <option>BBA / MBA</option>
+                  <option>Diploma</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="intern-year">Year of Study</label>
+                <select id="intern-year" name="year">
+                  <option value="">Select year</option>
+                  <option>1st Year</option>
+                  <option>2nd Year</option>
+                  <option>3rd Year</option>
+                  <option>4th Year</option>
+                  <option>Completed / Graduate</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="intern-area">Preferred Internship Area <span>*</span></label>
+                <select id="intern-area" name="area" required>
+                  <option value="">Select an area</option>
+                  <option>Software Development</option>
+                  <option>Web Development</option>
+                  <option>Python Programming</option>
+                  <option>Digital Marketing</option>
+                  <option>Graphic Design</option>
+                  <option>Business / Field Operations</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="intern-duration">Preferred Duration</label>
+                <select id="intern-duration" name="duration">
+                  <option value="">Select duration</option>
+                  <option>1 Month</option>
+                  <option>2 Months</option>
+                  <option>3 Months</option>
+                  <option>6 Months</option>
+                  <option>As required by college</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="intern-message">Additional Details</label>
+              <textarea id="intern-message" name="message" rows="3" placeholder="Tell us about your skills, interests or college requirements (optional)"></textarea>
+            </div>
+            <p class="internship-form-error" id="internship-form-error" role="alert" hidden></p>
+            <button class="btn btn-primary internship-submit" type="submit">Submit Internship Application <span aria-hidden="true">↗</span></button>
+            <p class="internship-form-note">When you submit, your email application will open with your details addressed to <strong>hr@aiunitlabs.in</strong>. Please press Send in your email app to complete the submission.</p>
+          </form>
         </div>
       </div>
     </section>
