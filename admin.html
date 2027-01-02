@@ -70,6 +70,22 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
 .muted{color:var(--muted)}
 .empty{text-align:center;padding:35px;color:var(--muted)}
 .notice{padding:12px;background:#fff7e5;color:#755313;border-radius:7px;font-size:13px;margin-bottom:15px}
+.contact-link{color:#315caa;text-decoration:none;display:inline-block;margin:2px 0}
+.contact-link:hover{text-decoration:underline}
+.action-btn{background:#fff;border:1px solid var(--border);padding:7px 10px;border-radius:6px;color:var(--text);font-weight:bold}
+.action-btn:hover{border-color:var(--gold)}
+.modal-backdrop{position:fixed;inset:0;background:#10182799;display:grid;place-items:center;padding:18px;z-index:1000}
+.modal-card{background:#fff;width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:12px;padding:22px;box-shadow:0 18px 60px #0003}
+.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:18px}
+.modal-head h3{margin:0;font-size:20px}
+.modal-close{border:0;background:#eef1f5;border-radius:7px;padding:8px 12px;font-weight:bold}
+.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.detail-item{padding:12px;background:#f7f8fb;border-radius:8px;min-width:0}
+.detail-item.full{grid-column:1/-1}
+.detail-label{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;font-weight:bold;margin-bottom:6px}
+.detail-value{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.modal-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+@media(max-width:560px){.detail-grid{grid-template-columns:1fr}.detail-item.full{grid-column:auto}.modal-card{padding:16px}}
 @media(max-width:800px){
  .sidebar{position:static;width:auto;padding:15px}
  .sidebar .brand{padding-bottom:10px;margin-bottom:5px}
@@ -162,6 +178,17 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     </div>
   </main>
 </section>
+
+<div id="applicationModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="applicationModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h3 id="applicationModalTitle">Application Details</h3><p id="applicationModalSubtitle" class="muted" style="margin:6px 0 0;font-size:13px"></p></div>
+      <button type="button" class="modal-close" id="closeApplicationModal">Close</button>
+    </div>
+    <div id="applicationDetails" class="detail-grid"></div>
+    <div id="applicationModalActions" class="modal-actions"></div>
+  </div>
+</div>
 
 <script>
 const API = "https://aiun-backend.onrender.com";
@@ -283,21 +310,56 @@ function renderOverview() {
 function applicationTable(rows, includeStatus = true) {
   if (!rows.length) return '<div class="empty">No applications found.</div>';
   return `<div class="table-wrap"><table>
-    <thead><tr><th>Candidate</th><th>Contact</th><th>Education</th><th>Internship</th><th>Date</th>${includeStatus ? "<th>Status</th>" : ""}</tr></thead>
+    <thead><tr><th>Candidate</th><th>Contact</th><th>Education</th><th>Internship</th><th>Date</th>${includeStatus ? "<th>Status</th><th>Actions</th>" : ""}</tr></thead>
     <tbody>${rows.map(a => {
       const status = a.status || "new";
+      const phoneDigits = String(a.phone || "").replace(/[^+\d]/g, "");
       return `<tr>
         <td><strong>${safe(a.full_name)}</strong><br><span class="muted">ID: ${safe(a.id)}</span></td>
-        <td>${safe(a.email)}<br>${safe(a.phone)}</td>
+        <td>${a.email ? `<a class="contact-link" href="mailto:${safe(a.email)}">${safe(a.email)}</a>` : "—"}<br>${phoneDigits ? `<a class="contact-link" href="tel:${safe(phoneDigits)}">${safe(a.phone)}</a>` : safe(a.phone || "—")}</td>
         <td>${safe(a.qualification || a.education)}<br>${safe(a.college)}</td>
         <td>${safe(a.internship_area || a.course)}<br>${safe(a.preferred_duration)}</td>
         <td>${safe(dateText(a.created_at))}</td>
         ${includeStatus ? `<td><select aria-label="Application status" onchange="updateStatus(${Number(a.id)},this.value)">
           ${["new","reviewing","shortlisted","rejected","accepted"].map(s => `<option value="${s}" ${s===status?"selected":""}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join("")}
-        </select></td>` : ""}
+        </select></td><td><button class="action-btn" type="button" onclick="viewApplication(${Number(a.id)})">View Details</button></td>` : ""}
       </tr>`;
     }).join("")}</tbody></table></div>`;
 }
+
+function detailItem(label, value, full = false) {
+  const display = value === null || value === undefined || String(value).trim() === "" ? "—" : String(value);
+  return `<div class="detail-item${full ? " full" : ""}"><span class="detail-label">${safe(label)}</span><div class="detail-value">${safe(display)}</div></div>`;
+}
+
+function viewApplication(id) {
+  const a = applications.find(item => Number(item.id) === Number(id));
+  if (!a) return alert("Application not found. Please refresh the dashboard.");
+  el("applicationModalTitle").textContent = a.full_name || "Applicant Details";
+  el("applicationModalSubtitle").textContent = `Application ID: ${a.id} · Submitted: ${dateText(a.created_at)}`;
+  el("applicationDetails").innerHTML = [
+    detailItem("Email", a.email), detailItem("Phone", a.phone),
+    detailItem("Education / Qualification", a.qualification || a.education), detailItem("College", a.college),
+    detailItem("Year of Study", a.year_of_study), detailItem("Internship Area", a.internship_area || a.course),
+    detailItem("Preferred Duration", a.preferred_duration), detailItem("Current Status", a.status || "new"),
+    detailItem("Message", a.message, true), detailItem("Additional Details", a.additional_details, true)
+  ].join("");
+  const phoneDigits = String(a.phone || "").replace(/[^+\d]/g, "");
+  el("applicationModalActions").innerHTML = `${a.email ? `<a class="primary" style="text-decoration:none;display:inline-block" href="mailto:${safe(a.email)}">Email Candidate</a>` : ""}${phoneDigits ? `<a class="secondary" style="text-decoration:none;display:inline-block" href="tel:${safe(phoneDigits)}">Call Candidate</a>` : ""}`;
+  el("applicationModal").classList.remove("hidden");
+}
+
+function closeApplicationModal() {
+  el("applicationModal").classList.add("hidden");
+}
+
+el("closeApplicationModal").addEventListener("click", closeApplicationModal);
+el("applicationModal").addEventListener("click", event => {
+  if (event.target === el("applicationModal")) closeApplicationModal();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeApplicationModal();
+});
 
 function enquiryTable(rows) {
   if (!rows.length) return '<div class="empty">No enquiries found.</div>';
