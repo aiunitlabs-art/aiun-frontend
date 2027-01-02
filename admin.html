@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
-button,input{font:inherit}
+button,input,select{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 .login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
@@ -52,6 +52,11 @@ button{cursor:pointer}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}
 .panel h3{margin:0;font-size:17px}
 .search{max-width:310px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.filters input,.filters select{padding:11px 12px;border:1px solid var(--border);border-radius:7px;background:#fff;min-width:180px;flex:1}
+.secondary{background:#fff;border:1px solid var(--border);padding:11px 15px;border-radius:7px;font-weight:bold;color:var(--text)}
+.secondary:hover{border-color:var(--gold)}
+.result-count{font-size:12px;color:var(--muted);margin:0 0 10px}
 .table-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;min-width:760px}
 th,td{text-align:left;padding:13px 11px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
@@ -136,7 +141,15 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
 
     <div id="applicationsPage" class="hidden">
       <div class="panel">
-        <div class="panel-head"><h3>Internship Applications</h3><input id="applicationSearch" class="search" placeholder="Search candidates..."></div>
+        <div class="panel-head"><h3>Internship Applications</h3><button class="secondary" id="exportApplications">Export to Excel (CSV)</button></div>
+        <div class="filters">
+          <input id="applicationSearch" class="search" placeholder="Search name, email, phone, college..." aria-label="Search applications">
+          <select id="statusFilter" aria-label="Filter by status">
+            <option value="all">All statuses</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="shortlisted">Shortlisted</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option>
+          </select>
+          <select id="areaFilter" aria-label="Filter by internship area"><option value="all">All internship areas</option></select>
+        </div>
+        <p id="applicationResultCount" class="result-count"></p>
         <div id="applicationsTable"></div>
       </div>
     </div>
@@ -300,8 +313,33 @@ function enquiryTable(rows) {
     </tr>`).join("")}</tbody></table></div>`;
 }
 
+function getFilteredApplications() {
+  const q = el("applicationSearch").value.trim().toLowerCase();
+  const status = el("statusFilter").value;
+  const area = el("areaFilter").value;
+  return applications.filter(a => {
+    const searchable = [a.full_name,a.email,a.phone,a.college,a.qualification,a.education,a.internship_area,a.course,a.status,a.message,a.additional_details]
+      .some(v => String(v || "").toLowerCase().includes(q));
+    const statusMatch = status === "all" || String(a.status || "new").toLowerCase() === status;
+    const areaValue = String(a.internship_area || a.course || "").trim();
+    const areaMatch = area === "all" || areaValue === area;
+    return searchable && statusMatch && areaMatch;
+  });
+}
+
+function populateAreaFilter() {
+  const select = el("areaFilter");
+  const current = select.value;
+  const areas = [...new Set(applications.map(a => String(a.internship_area || a.course || "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  select.innerHTML = '<option value="all">All internship areas</option>' + areas.map(area => `<option value="${safe(area)}">${safe(area)}</option>`).join("");
+  select.value = areas.includes(current) ? current : "all";
+}
+
 function renderApplications() {
-  el("applicationsTable").innerHTML = applicationTable(applications);
+  const rows = getFilteredApplications();
+  el("applicationsTable").innerHTML = applicationTable(rows);
+  el("applicationResultCount").textContent = `Showing ${rows.length} of ${applications.length} applications`;
+  populateAreaFilter();
 }
 
 function renderEnquiries() {
@@ -325,14 +363,38 @@ async function updateStatus(id, status) {
   }
 }
 
-el("applicationSearch").addEventListener("input", event => {
-  const q = event.target.value.toLowerCase();
-  const filtered = applications.filter(a =>
-    [a.full_name,a.email,a.phone,a.college,a.qualification,a.internship_area,a.status]
-      .some(v => String(v || "").toLowerCase().includes(q))
-  );
-  el("applicationsTable").innerHTML = applicationTable(filtered);
-});
+el("applicationSearch").addEventListener("input", renderApplications);
+el("statusFilter").addEventListener("change", renderApplications);
+el("areaFilter").addEventListener("change", renderApplications);
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  // Prevent spreadsheet formula injection from submitted form values.
+  if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function exportApplications() {
+  const rows = getFilteredApplications();
+  if (!rows.length) {
+    alert("There are no applications to export with the current filters.");
+    return;
+  }
+  const headers = ["Application ID","Candidate Name","Email","Phone","Education / Qualification","College","Internship Area","Preferred Duration","Status","Application Date","Message","Additional Details"];
+  const lines = [headers, ...rows.map(a => [a.id,a.full_name,a.email,a.phone,a.qualification || a.education,a.college,a.internship_area || a.course,a.preferred_duration,a.status || "new",dateText(a.created_at),a.message,a.additional_details])];
+  const csv = "\uFEFF" + lines.map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `AIUN_Internship_Applications_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+el("exportApplications").addEventListener("click", exportApplications);
 
 el("enquirySearch").addEventListener("input", event => {
   const q = event.target.value.toLowerCase();
