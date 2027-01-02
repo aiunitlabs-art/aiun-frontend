@@ -21,7 +21,7 @@ body {
   background:var(--bg);
   color:var(--text);
 }
-button,input,select { font:inherit; }
+button,input,select,textarea { font:inherit; }
 button { cursor:pointer; }
 .login-wrap {
   min-height:100vh;
@@ -56,13 +56,23 @@ label {
   font-weight:700;
   margin:15px 0 7px;
 }
-input,select {
+input,select,textarea {
   width:100%;
   padding:12px;
   border:1px solid #dce1e9;
   border-radius:8px;
   background:white;
 }
+textarea { min-height:85px; resize:vertical; padding:12px; border:1px solid #dce1e9; border-radius:8px; }
+.followup-box { margin-top:14px; padding:13px; background:#f8f9fc; border:1px solid #e7eaf0; border-radius:9px; }
+.followup-box h5 { margin:0 0 10px; font-size:14px; }
+.followup-entry { border-top:1px solid #e3e7ee; padding:10px 0; font-size:13px; }
+.followup-entry p { margin:5px 0; white-space:pre-wrap; }
+.followup-toggle { background:#edf0f6; color:var(--primary); }
+.followup-save { margin-top:10px; }
+.followup-message { font-size:12px; margin-top:8px; color:var(--muted); }
+.upcoming-list { display:grid; gap:8px; }
+.upcoming-item { padding:10px 12px; background:#fff8e8; border-radius:8px; font-size:13px; }
 .primary-btn {
   background:var(--primary);
   color:white;
@@ -226,6 +236,11 @@ main {
     </div>
 
     <section class="panel">
+      <h3>Upcoming Follow-ups</h3>
+      <div id="upcomingFollowups" class="upcoming-list"><div class="muted">Loading follow-ups...</div></div>
+    </section>
+
+    <section class="panel">
       <h3>My Assigned Leads</h3>
       <div class="toolbar">
         <input id="searchInput" placeholder="Search name, phone or email">
@@ -251,6 +266,7 @@ const API_BASE = "https://aiun-backend.onrender.com";
 
 let token = sessionStorage.getItem("aiun_employee_token") || "";
 let leads = [];
+let followupsByLead = {};
 
 const $ = id => document.getElementById(id);
 
@@ -291,6 +307,7 @@ function showLogin() {
 function logout() {
   token = "";
   leads = [];
+  followupsByLead = {};
   sessionStorage.removeItem("aiun_employee_token");
   showLogin();
 }
@@ -358,7 +375,17 @@ async function loadLeads() {
 
   const data = await api("/api/employee/leads");
   leads = Array.isArray(data.leads) ? data.leads : [];
+  followupsByLead = {};
+  await Promise.all(leads.map(async lead => {
+    try {
+      const result = await api("/api/employee/leads/" + lead.id + "/followups");
+      followupsByLead[lead.id] = Array.isArray(result.followups) ? result.followups : [];
+    } catch (error) {
+      followupsByLead[lead.id] = [];
+    }
+  }));
   renderLeads();
+  renderUpcomingFollowups();
 }
 
 function formatStatus(status) {
@@ -433,8 +460,113 @@ function renderLeads() {
           type="button" onclick="updateLeadStatus(${Number(lead.id)})">
           Save Status
         </button>
+
+        <button class="primary-btn followup-toggle" style="margin:10px 0 0 6px"
+          type="button" onclick="toggleFollowup(${Number(lead.id)})">
+          Add / View Follow-ups (${(followupsByLead[lead.id] || []).length})
+        </button>
+
+        <div id="followup-${Number(lead.id)}" class="followup-box hidden">
+          <h5>Record customer follow-up</h5>
+          <label for="notes-${Number(lead.id)}">Conversation notes</label>
+          <textarea id="notes-${Number(lead.id)}" maxlength="5000"
+            placeholder="What did the customer say? What was discussed?"></textarea>
+          <label for="date-${Number(lead.id)}">Next follow-up date (optional)</label>
+          <input id="date-${Number(lead.id)}" type="date">
+          <button class="primary-btn followup-save" type="button"
+            onclick="saveFollowup(${Number(lead.id)})">Save Follow-up</button>
+          <div id="followup-message-${Number(lead.id)}" class="followup-message"></div>
+          <h5 style="margin-top:16px">Follow-up history</h5>
+          <div id="history-${Number(lead.id)}">${renderFollowupHistory(lead.id)}</div>
+        </div>
       </article>
     `;
+  }).join("");
+}
+
+
+function renderFollowupHistory(leadId) {
+  const items = followupsByLead[leadId] || [];
+  if (!items.length) return '<p class="muted">No follow-up notes recorded yet.</p>';
+  return items.map(item => `
+    <div class="followup-entry">
+      <p>${safe(item.notes)}</p>
+      <p><strong>Next follow-up:</strong> ${item.next_follow_up_date ? safe(formatDate(item.next_follow_up_date)) : "Not scheduled"}</p>
+      <p class="muted">Added by ${safe(item.employee_name || "You")} · ${item.created_at ? safe(new Date(item.created_at).toLocaleString()) : ""}</p>
+    </div>
+  `).join("");
+}
+
+function formatDate(value) {
+  if (!value) return "";
+  const date = new Date(String(value).slice(0, 10) + "T00:00:00");
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+}
+
+function toggleFollowup(id) {
+  const box = $("followup-" + id);
+  box.classList.toggle("hidden");
+}
+
+async function saveFollowup(id) {
+  const notesInput = $("notes-" + id);
+  const dateInput = $("date-" + id);
+  const message = $("followup-message-" + id);
+  const notes = notesInput.value.trim();
+  if (!notes) {
+    message.textContent = "Please enter conversation notes.";
+    return;
+  }
+
+  const button = document.querySelector(`#followup-${id} .followup-save`);
+  button.disabled = true;
+  message.textContent = "Saving follow-up...";
+  try {
+    await api("/api/employee/leads/" + id + "/followups", {
+      method: "POST",
+      body: JSON.stringify({
+        notes,
+        next_follow_up_date: dateInput.value || null
+      })
+    });
+    notesInput.value = "";
+    dateInput.value = "";
+    const result = await api("/api/employee/leads/" + id + "/followups");
+    followupsByLead[id] = Array.isArray(result.followups) ? result.followups : [];
+    $("history-" + id).innerHTML = renderFollowupHistory(id);
+    message.textContent = "Follow-up saved successfully.";
+    renderLeads();
+    renderUpcomingFollowups();
+    // Keep the current lead's follow-up panel open after re-render.
+    const panel = $("followup-" + id);
+    if (panel) panel.classList.remove("hidden");
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderUpcomingFollowups() {
+  const container = $("upcomingFollowups");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const items = [];
+  leads.forEach(lead => {
+    (followupsByLead[lead.id] || []).forEach(item => {
+      if (!item.next_follow_up_date) return;
+      const date = new Date(String(item.next_follow_up_date).slice(0, 10) + "T00:00:00");
+      if (!Number.isNaN(date.getTime())) items.push({ lead, item, date });
+    });
+  });
+  items.sort((a, b) => a.date - b.date);
+  if (!items.length) {
+    container.innerHTML = '<div class="muted">No follow-ups scheduled.</div>';
+    return;
+  }
+  container.innerHTML = items.map(({lead, item, date}) => {
+    const label = date < today ? "Overdue" : date.getTime() === today.getTime() ? "Today" : "Upcoming";
+    return `<div class="upcoming-item"><strong>${safe(label)} · ${safe(formatDate(item.next_follow_up_date))}</strong><br>${safe(lead.name || "Unnamed lead")} — ${safe(item.notes)}</div>`;
   }).join("");
 }
 
