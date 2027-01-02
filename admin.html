@@ -45,6 +45,18 @@ button{cursor:pointer}
 .topbar h2{margin:0;font-size:24px}
 .topbar p{margin:6px 0 0;color:var(--muted);font-size:13px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-bottom:25px}
+.sales-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.sales-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:17px}
+.sales-card .label{font-size:12px;color:var(--muted)}
+.sales-card .number{font-size:26px;font-weight:bold;margin-top:9px}
+.progress-track{height:12px;background:#edf0f5;border-radius:20px;overflow:hidden;margin:12px 0 8px}
+.progress-fill{height:100%;background:var(--gold);width:0%;border-radius:20px;transition:width .25s}
+.pipeline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pipeline-item{padding:13px;background:#f7f8fb;border-radius:8px}
+.pipeline-item strong{display:block;font-size:21px;margin-top:7px}
+.pipeline-item span{font-size:12px;color:var(--muted)}
+.sales-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+@media(max-width:1000px){.sales-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pipeline{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .card{background:white;padding:22px;border:1px solid var(--border);border-radius:10px}
 .card .label{color:var(--muted);font-size:13px}
 .card .number{font-size:30px;font-weight:bold;margin-top:12px}
@@ -94,6 +106,8 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
  .logout{position:static;width:auto;float:right;margin-top:5px;padding:10px}
  .main{margin:0;padding:18px}
  .cards{grid-template-columns:1fr}
+ .sales-cards{grid-template-columns:1fr 1fr}
+ .pipeline{grid-template-columns:1fr 1fr}
  .topbar{align-items:flex-start}
  .search{max-width:170px}
 }
@@ -141,6 +155,23 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     </header>
 
     <div id="overviewPage">
+      <div class="panel">
+        <div class="panel-head"><div><h3>Student Admission & Lead Performance</h3><p id="salesMonthLabel" class="muted" style="font-size:12px;margin:6px 0 0"></p></div><button class="secondary" id="refreshDashboard" type="button">Refresh Data</button></div>
+        <div class="sales-cards">
+          <div class="sales-card"><div class="label">Enquiries received this month</div><div class="number" id="monthLeads">0</div></div>
+          <div class="sales-card"><div class="label">Interested leads (all records)</div><div class="number" id="interestedLeads">0</div></div>
+          <div class="sales-card"><div class="label">Converted enquiries (all records)</div><div class="number" id="convertedLeads">0</div></div>
+          <div class="sales-card"><div class="label">Overall enquiry conversion</div><div class="number" id="conversionRate">0%</div></div>
+        </div>
+        <div class="detail-label">Monthly admission target progress · 100 target</div>
+        <div class="progress-track"><div id="targetProgressFill" class="progress-fill"></div></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><strong id="targetProgressText">0 / 100 converted</strong><span id="targetRemaining" class="muted">100 remaining</span></div>
+        <p class="sales-note">Target progress is based on enquiries submitted this month that are currently marked Converted. Mark an enquiry Converted only after the student has confirmed admission. This dashboard currently tracks enquiries, not verified fee payments.</p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Lead Pipeline</h3><span class="muted" style="font-size:12px">Current status of all course enquiries</span></div>
+        <div id="leadPipeline" class="pipeline"></div>
+      </div>
       <div class="cards">
         <div class="card"><div class="label">Total Internship Applications</div><div class="number" id="totalApplications">—</div></div>
         <div class="card"><div class="label">New Applications</div><div class="number" id="newApplications">—</div></div>
@@ -318,6 +349,39 @@ function renderOverview() {
   el("totalApplications").textContent = applications.length;
   el("newApplications").textContent = applications.filter(a => (a.status || "new") === "new").length;
   el("totalEnquiries").textContent = enquiries.length;
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const monthEnquiries = enquiries.filter(e => {
+    const d = new Date(e.created_at);
+    return !Number.isNaN(d.getTime()) && d >= monthStart && d < monthEnd;
+  });
+  const monthConverted = monthEnquiries.filter(e => (e.status || "new") === "converted").length;
+  const interested = enquiries.filter(e => (e.status || "new") === "interested").length;
+  const converted = enquiries.filter(e => (e.status || "new") === "converted").length;
+  const conversion = enquiries.length ? Math.round((converted / enquiries.length) * 100) : 0;
+  const target = 100;
+  const progress = Math.min(100, Math.round((monthConverted / target) * 100));
+
+  el("salesMonthLabel").textContent = now.toLocaleDateString(undefined, {month:"long",year:"numeric"});
+  el("monthLeads").textContent = monthEnquiries.length;
+  el("interestedLeads").textContent = interested;
+  el("convertedLeads").textContent = converted;
+  el("conversionRate").textContent = conversion + "%";
+  el("targetProgressFill").style.width = progress + "%";
+  el("targetProgressText").textContent = `${monthConverted} / ${target} converted`;
+  el("targetRemaining").textContent = `${Math.max(0, target - monthConverted)} remaining`;
+
+  const stages = [
+    ["New", "new"], ["Contacted", "contacted"], ["Interested", "interested"],
+    ["Converted", "converted"], ["Not Interested", "not_interested"]
+  ];
+  el("leadPipeline").innerHTML = stages.map(([label, key]) => {
+    const count = enquiries.filter(e => (e.status || "new") === key).length;
+    return `<div class="pipeline-item"><span>${label}</span><strong>${count}</strong></div>`;
+  }).join("");
+
   el("recentApplications").innerHTML = applications.length
     ? applicationTable(applications.slice(0,5), false)
     : '<div class="empty">No internship applications yet.</div>';
@@ -558,6 +622,21 @@ function logout() {
 }
 
 el("logoutButton").addEventListener("click", logout);
+el("refreshDashboard").addEventListener("click", async () => {
+  const button = el("refreshDashboard");
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+  try {
+    await loadAll();
+    button.textContent = "Updated";
+    setTimeout(() => { button.textContent = "Refresh Data"; }, 1200);
+  } catch (error) {
+    alert(error.message);
+    button.textContent = "Refresh Data";
+  } finally {
+    button.disabled = false;
+  }
+});
 
 if (token) {
   openDashboard().catch(() => logout());
