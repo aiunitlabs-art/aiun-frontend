@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIUN IT LABS | Admin Dashboard</title>
+<style>
+:root {
+  --navy:#101827;
+  --gold:#d6a84b;
+  --bg:#f4f6fa;
+  --text:#202938;
+  --muted:#788397;
+  --border:#e5e9f0;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input{font:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login-card{width:100%;max-width:410px;background:white;padding:35px;border-radius:14px;box-shadow:0 12px 40px #10182712}
+.brand{text-align:center;margin-bottom:28px}
+.brand h1{margin:0;color:var(--navy);font-size:25px}
+.brand span{color:var(--gold)}
+.brand p{color:var(--muted);font-size:13px}
+.field{margin-bottom:17px}
+.field label{display:block;font-size:13px;font-weight:bold;margin-bottom:7px}
+.field input,.search{width:100%;padding:12px;border:1px solid var(--border);border-radius:7px;outline:none}
+.field input:focus,.search:focus{border-color:var(--gold)}
+.primary{background:var(--gold);color:#17202e;border:0;padding:12px 18px;border-radius:7px;font-weight:bold}
+.primary:disabled{opacity:.6;cursor:wait}
+.login-card .primary{width:100%}
+.error{color:#c0392b;font-size:13px;margin-top:12px}
+.app{min-height:100vh}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:235px;background:var(--navy);padding:25px 15px;color:white}
+.sidebar .brand{text-align:left;padding:0 12px 25px}
+.sidebar .brand h1{color:white;font-size:21px}
+.nav-btn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#c4ccda;padding:14px 13px;border-radius:7px;margin:5px 0}
+.nav-btn.active,.nav-btn:hover{background:#26344a;color:white}
+.logout{position:absolute;bottom:25px;left:15px;width:calc(100% - 30px);background:#26344a;color:white;border:0;padding:13px;border-radius:7px}
+.main{margin-left:235px;padding:30px;max-width:1600px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:27px}
+.topbar h2{margin:0;font-size:24px}
+.topbar p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-bottom:25px}
+.card{background:white;padding:22px;border:1px solid var(--border);border-radius:10px}
+.card .label{color:var(--muted);font-size:13px}
+.card .number{font-size:30px;font-weight:bold;margin-top:12px}
+.panel{background:white;border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:22px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}
+.panel h3{margin:0;font-size:17px}
+.search{max-width:310px}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:13px 11px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
+th{color:var(--muted);font-size:12px;background:#fafbfd}
+td select{padding:7px;border:1px solid var(--border);border-radius:6px;background:white}
+.status{display:inline-block;padding:5px 8px;border-radius:20px;background:#edf0f5;font-size:11px;text-transform:capitalize}
+.status.accepted,.status.shortlisted{background:#e4f6eb;color:#187642}
+.status.rejected{background:#fdeaea;color:#b52e2e}
+.status.reviewing{background:#fff3d9;color:#946300}
+.status.new{background:#eaf1ff;color:#315caa}
+.muted{color:var(--muted)}
+.empty{text-align:center;padding:35px;color:var(--muted)}
+.notice{padding:12px;background:#fff7e5;color:#755313;border-radius:7px;font-size:13px;margin-bottom:15px}
+@media(max-width:800px){
+ .sidebar{position:static;width:auto;padding:15px}
+ .sidebar .brand{padding-bottom:10px;margin-bottom:5px}
+ .nav-btn{display:inline-block;width:auto;margin:2px;padding:10px}
+ .logout{position:static;width:auto;float:right;margin-top:5px;padding:10px}
+ .main{margin:0;padding:18px}
+ .cards{grid-template-columns:1fr}
+ .topbar{align-items:flex-start}
+ .search{max-width:170px}
+}
+</style>
+</head>
+<body>
+
+<section id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="brand">
+      <h1>AIUN <span>IT LABS</span></h1>
+      <p>Administrator Portal</p>
+    </div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">Admin Email</label>
+        <input id="email" type="email" value="admin@aiunitlabs.in" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password">
+      </div>
+      <button class="primary" id="loginButton" type="submit">Login to Dashboard</button>
+      <div id="loginError" class="error"></div>
+    </form>
+  </div>
+</section>
+
+<section id="dashboardView" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand"><h1>AIUN <span>IT LABS</span></h1><p style="color:#aeb8c9">Admin Panel</p></div>
+    <button class="nav-btn active" data-page="overview">▦ Dashboard Overview</button>
+    <button class="nav-btn" data-page="applications">▤ Internship Applications</button>
+    <button class="nav-btn" data-page="enquiries">✉ Course Enquiries</button>
+    <button class="logout" id="logoutButton">Logout</button>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h2 id="pageTitle">Dashboard Overview</h2>
+        <p>Welcome to AIUN IT LABS administration</p>
+      </div>
+      <div class="muted" style="font-size:13px">Administrator</div>
+    </header>
+
+    <div id="overviewPage">
+      <div class="cards">
+        <div class="card"><div class="label">Total Internship Applications</div><div class="number" id="totalApplications">—</div></div>
+        <div class="card"><div class="label">New Applications</div><div class="number" id="newApplications">—</div></div>
+        <div class="card"><div class="label">Total Course Enquiries</div><div class="number" id="totalEnquiries">—</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent Internship Applications</h3><button class="primary" onclick="showPage('applications')">View All</button></div>
+        <div id="recentApplications"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent Course Enquiries</h3><button class="primary" onclick="showPage('enquiries')">View All</button></div>
+        <div id="recentEnquiries"></div>
+      </div>
+    </div>
+
+    <div id="applicationsPage" class="hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Internship Applications</h3><input id="applicationSearch" class="search" placeholder="Search candidates..."></div>
+        <div id="applicationsTable"></div>
+      </div>
+    </div>
+
+    <div id="enquiriesPage" class="hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Course Enquiries</h3><input id="enquirySearch" class="search" placeholder="Search enquiries..."></div>
+        <div id="enquiriesTable"></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<script>
+const API = "https://aiun-backend.onrender.com";
+let token = sessionStorage.getItem("aiun_admin_token");
+let applications = [];
+let enquiries = [];
+
+const el = id => document.getElementById(id);
+const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+async function request(path, options = {}) {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: {
+      "Content-Type":"application/json",
+      ...(token ? {"Authorization":"Bearer " + token} : {}),
+      ...(options.headers || {})
+    }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    logout();
+    throw new Error("Your session expired. Please log in again.");
+  }
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || "Request failed.");
+  }
+  return data;
+}
+
+el("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = el("loginButton");
+  button.disabled = true;
+  button.textContent = "Logging in...";
+  el("loginError").textContent = "";
+
+  try {
+    const data = await request("/api/auth/login", {
+      method:"POST",
+      body:JSON.stringify({
+        email:el("email").value.trim(),
+        password:el("password").value
+      })
+    });
+    token = data.token;
+    sessionStorage.setItem("aiun_admin_token", token);
+    el("password").value = "";
+    await openDashboard();
+  } catch (error) {
+    el("loginError").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Login to Dashboard";
+  }
+});
+
+async function openDashboard() {
+  el("loginView").classList.add("hidden");
+  el("dashboardView").classList.remove("hidden");
+  try {
+    await loadAll();
+    showPage("overview");
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function loadAll() {
+  const [a, e] = await Promise.all([
+    request("/api/admin/applications"),
+    request("/api/admin/enquiries")
+  ]);
+  applications = a.applications || [];
+  enquiries = e.enquiries || [];
+  renderOverview();
+  renderApplications();
+  renderEnquiries();
+}
+
+function showPage(page) {
+  ["overview","applications","enquiries"].forEach(name => {
+    el(name + "Page").classList.toggle("hidden", name !== page);
+  });
+  document.querySelectorAll(".nav-btn").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
+  el("pageTitle").textContent = {
+    overview:"Dashboard Overview",
+    applications:"Internship Applications",
+    enquiries:"Course Enquiries"
+  }[page];
+}
+
+document.querySelectorAll(".nav-btn").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.page));
+});
+
+function dateText(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
+}
+
+function renderOverview() {
+  el("totalApplications").textContent = applications.length;
+  el("newApplications").textContent = applications.filter(a => (a.status || "new") === "new").length;
+  el("totalEnquiries").textContent = enquiries.length;
+  el("recentApplications").innerHTML = applications.length
+    ? applicationTable(applications.slice(0,5), false)
+    : '<div class="empty">No internship applications yet.</div>';
+  el("recentEnquiries").innerHTML = enquiries.length
+    ? enquiryTable(enquiries.slice(0,5))
+    : '<div class="empty">No course enquiries yet.</div>';
+}
+
+function applicationTable(rows, includeStatus = true) {
+  if (!rows.length) return '<div class="empty">No applications found.</div>';
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Candidate</th><th>Contact</th><th>Education</th><th>Internship</th><th>Date</th>${includeStatus ? "<th>Status</th>" : ""}</tr></thead>
+    <tbody>${rows.map(a => {
+      const status = a.status || "new";
+      return `<tr>
+        <td><strong>${safe(a.full_name)}</strong><br><span class="muted">ID: ${safe(a.id)}</span></td>
+        <td>${safe(a.email)}<br>${safe(a.phone)}</td>
+        <td>${safe(a.qualification || a.education)}<br>${safe(a.college)}</td>
+        <td>${safe(a.internship_area || a.course)}<br>${safe(a.preferred_duration)}</td>
+        <td>${safe(dateText(a.created_at))}</td>
+        ${includeStatus ? `<td><select aria-label="Application status" onchange="updateStatus(${Number(a.id)},this.value)">
+          ${["new","reviewing","shortlisted","rejected","accepted"].map(s => `<option value="${s}" ${s===status?"selected":""}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join("")}
+        </select></td>` : ""}
+      </tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function enquiryTable(rows) {
+  if (!rows.length) return '<div class="empty">No enquiries found.</div>';
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Enquiry Type</th><th>Message</th><th>Date</th></tr></thead>
+    <tbody>${rows.map(e => `<tr>
+      <td><strong>${safe(e.name)}</strong></td>
+      <td>${safe(e.email)}</td>
+      <td>${safe(e.phone)}</td>
+      <td>${safe(e.enquiry_type)}</td>
+      <td style="white-space:pre-wrap;min-width:180px">${safe(e.message)}</td>
+      <td>${safe(dateText(e.created_at))}</td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+function renderApplications() {
+  el("applicationsTable").innerHTML = applicationTable(applications);
+}
+
+function renderEnquiries() {
+  el("enquiriesTable").innerHTML = enquiryTable(enquiries);
+}
+
+async function updateStatus(id, status) {
+  try {
+    await request(`/api/admin/applications/${id}/status`, {
+      method:"PATCH",
+      body:JSON.stringify({status})
+    });
+    const app = applications.find(a => Number(a.id) === id);
+    if (app) app.status = status;
+    renderOverview();
+    renderApplications();
+    alert("Application status updated successfully.");
+  } catch (error) {
+    alert(error.message);
+    await loadAll();
+  }
+}
+
+el("applicationSearch").addEventListener("input", event => {
+  const q = event.target.value.toLowerCase();
+  const filtered = applications.filter(a =>
+    [a.full_name,a.email,a.phone,a.college,a.qualification,a.internship_area,a.status]
+      .some(v => String(v || "").toLowerCase().includes(q))
+  );
+  el("applicationsTable").innerHTML = applicationTable(filtered);
+});
+
+el("enquirySearch").addEventListener("input", event => {
+  const q = event.target.value.toLowerCase();
+  const filtered = enquiries.filter(e =>
+    [e.name,e.email,e.phone,e.enquiry_type,e.message]
+      .some(v => String(v || "").toLowerCase().includes(q))
+  );
+  el("enquiriesTable").innerHTML = enquiryTable(filtered);
+});
+
+function logout() {
+  token = null;
+  sessionStorage.removeItem("aiun_admin_token");
+  el("dashboardView").classList.add("hidden");
+  el("loginView").classList.remove("hidden");
+  el("password").value = "";
+}
+
+el("logoutButton").addEventListener("click", logout);
+
+if (token) {
+  openDashboard().catch(() => logout());
+}
+</script>
+</body>
+</html>
