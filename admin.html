@@ -274,6 +274,7 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
           <div class="filters" style="margin:0">
             <input type="date" id="activityReportDate" aria-label="Report date">
             <button class="secondary" id="refreshDailyActivity" type="button">Load Report</button>
+            <button class="secondary" id="exportDailyActivity" type="button" disabled>Export to Excel (CSV)</button>
           </div>
         </div>
         <div id="dailyActivitySummary" class="sales-cards"></div>
@@ -675,6 +676,9 @@ function localDateInputValue() {
   return new Date(d.getTime() - offset).toISOString().slice(0, 10);
 }
 
+let dailyActivityRows = [];
+let dailyActivityReportDate = "";
+
 async function loadDailyActivity() {
   const dateInput = el("activityReportDate");
   if (!dateInput.value) dateInput.value = localDateInputValue();
@@ -682,6 +686,9 @@ async function loadDailyActivity() {
   el("dailyActivityTable").innerHTML = '<div class="empty">Loading daily activity...</div>';
   const data = await request("/api/admin/daily-employee-activity?date=" + encodeURIComponent(dateInput.value));
   const rows = data.report || [];
+  dailyActivityRows = rows;
+  dailyActivityReportDate = data.report_date || dateInput.value;
+  el("exportDailyActivity").disabled = rows.length === 0;
   const totals = rows.reduce((a, r) => {
     ["total_assigned_leads","followups_completed_today","interested_leads","converted_leads","pending_followups_today","overdue_followups"].forEach(k => a[k] += Number(r[k] || 0));
     return a;
@@ -723,6 +730,43 @@ el("refreshDailyActivity").addEventListener("click", () => {
     el("dailyActivityMessage").textContent = error.message;
     el("dailyActivityTable").innerHTML = '<div class="empty">Unable to load report.</div>';
   });
+});
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+el("exportDailyActivity").addEventListener("click", () => {
+  if (!dailyActivityRows.length) return;
+  const headers = [
+    "Employee", "Designation", "Assigned Leads", "Follow-ups Logged",
+    "Interested Leads", "Converted Leads", "Due Today", "Overdue", "Status"
+  ];
+  const keys = [
+    "employee_name", "designation", "total_assigned_leads",
+    "followups_completed_today", "interested_leads", "converted_leads",
+    "pending_followups_today", "overdue_followups", "is_active"
+  ];
+  const lines = [headers.map(csvCell).join(",")];
+  dailyActivityRows.forEach(row => {
+    const values = keys.map(key => {
+      if (key === "is_active") return row[key] ? "Active" : "Inactive";
+      if (["total_assigned_leads", "followups_completed_today", "interested_leads", "converted_leads", "pending_followups_today", "overdue_followups"].includes(key)) return Number(row[key] || 0);
+      return row[key] || "";
+    });
+    lines.push(values.map(csvCell).join(","));
+  });
+  const csv = "\uFEFF" + lines.join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `AIUN_Daily_Employee_Activity_${dailyActivityReportDate}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 });
 
 el("employeeForm").addEventListener("submit", async event => {
