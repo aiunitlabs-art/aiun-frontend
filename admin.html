@@ -145,6 +145,7 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     <button class="nav-btn" data-page="enquiries">✉ Course Enquiries</button>
     <button class="nav-btn" data-page="employees">♙ Employee Management</button>
     <button class="nav-btn" data-page="followups">◷ Follow-up Monitoring</button>
+    <button class="nav-btn" data-page="dailyActivity">▤ Daily Employee Activity</button>
     <button class="logout" id="logoutButton">Logout</button>
   </aside>
 
@@ -265,6 +266,22 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
         <div id="followupsTable"><div class="empty">Loading follow-ups...</div></div>
       </div>
     </div>
+
+    <div id="dailyActivityPage" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Daily Employee Activity Report</h3><p class="sales-note">Review employee lead allocation and follow-up activity for a selected date.</p></div>
+          <div class="filters" style="margin:0">
+            <input type="date" id="activityReportDate" aria-label="Report date">
+            <button class="secondary" id="refreshDailyActivity" type="button">Load Report</button>
+          </div>
+        </div>
+        <div id="dailyActivitySummary" class="sales-cards"></div>
+        <p id="dailyActivityMessage" class="result-count"></p>
+        <div id="dailyActivityTable"><div class="empty">Select Load Report to view activity.</div></div>
+        <p class="sales-note">Follow-ups completed means follow-up notes logged on the selected date. Lead and status totals reflect current records, not only changes made on that date. Pending and overdue counts use the latest follow-up date for each currently assigned lead.</p>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -383,7 +400,7 @@ async function loadAll() {
 }
 
 function showPage(page) {
-  ["overview","applications","enquiries","employees","followups"].forEach(name => {
+  ["overview","applications","enquiries","employees","followups","dailyActivity"].forEach(name => {
     el(name + "Page").classList.toggle("hidden", name !== page);
   });
   document.querySelectorAll(".nav-btn").forEach(button => {
@@ -397,6 +414,9 @@ function showPage(page) {
     followups:"Follow-up Monitoring"
   }[page];
   if (page === "employees") renderEmployees();
+  if (page === "dailyActivity") loadDailyActivity().catch(error => {
+    el("dailyActivityMessage").textContent = error.message;
+  });
   if (page === "followups") loadFollowups().catch(error => {
     el("followupsTable").innerHTML = `<div class="empty">${safe(error.message)}</div>`;
   });
@@ -647,6 +667,62 @@ el("refreshFollowups").addEventListener("click", async () => {
     button.disabled = false;
     button.textContent = "Refresh Follow-ups";
   }
+});
+
+function localDateInputValue() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+}
+
+async function loadDailyActivity() {
+  const dateInput = el("activityReportDate");
+  if (!dateInput.value) dateInput.value = localDateInputValue();
+  el("dailyActivityMessage").textContent = "Loading report...";
+  el("dailyActivityTable").innerHTML = '<div class="empty">Loading daily activity...</div>';
+  const data = await request("/api/admin/daily-employee-activity?date=" + encodeURIComponent(dateInput.value));
+  const rows = data.report || [];
+  const totals = rows.reduce((a, r) => {
+    ["total_assigned_leads","followups_completed_today","interested_leads","converted_leads","pending_followups_today","overdue_followups"].forEach(k => a[k] += Number(r[k] || 0));
+    return a;
+  }, {total_assigned_leads:0,followups_completed_today:0,interested_leads:0,converted_leads:0,pending_followups_today:0,overdue_followups:0});
+  const cards = [
+    ["Assigned Leads", totals.total_assigned_leads],
+    ["Follow-ups Logged", totals.followups_completed_today],
+    ["Interested Leads", totals.interested_leads],
+    ["Converted Leads", totals.converted_leads],
+    ["Due Today", totals.pending_followups_today],
+    ["Overdue", totals.overdue_followups]
+  ];
+  el("dailyActivitySummary").innerHTML = cards.map(([label,value]) =>
+    `<div class="sales-card"><div class="label">${label}</div><div class="number">${value}</div></div>`
+  ).join("");
+  el("dailyActivityMessage").textContent = `${rows.length} employee record(s) · Report date: ${safe(data.report_date || dateInput.value)}`;
+  if (!rows.length) {
+    el("dailyActivityTable").innerHTML = '<div class="empty">No employee records found.</div>';
+    return;
+  }
+  el("dailyActivityTable").innerHTML = `<div class="table-wrap"><table><thead><tr>
+    <th>Employee</th><th>Designation</th><th>Assigned Leads</th><th>Follow-ups Logged</th>
+    <th>Interested</th><th>Converted</th><th>Due Today</th><th>Overdue</th><th>Status</th>
+    </tr></thead><tbody>${rows.map(r => `<tr>
+      <td><strong>${safe(r.employee_name)}</strong></td>
+      <td>${safe(r.designation || "—")}</td>
+      <td>${Number(r.total_assigned_leads || 0)}</td>
+      <td>${Number(r.followups_completed_today || 0)}</td>
+      <td>${Number(r.interested_leads || 0)}</td>
+      <td>${Number(r.converted_leads || 0)}</td>
+      <td>${Number(r.pending_followups_today || 0)}</td>
+      <td>${Number(r.overdue_followups || 0)}</td>
+      <td>${r.is_active ? "Active" : "Inactive"}</td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+el("refreshDailyActivity").addEventListener("click", () => {
+  loadDailyActivity().catch(error => {
+    el("dailyActivityMessage").textContent = error.message;
+    el("dailyActivityTable").innerHTML = '<div class="empty">Unable to load report.</div>';
+  });
 });
 
 el("employeeForm").addEventListener("submit", async event => {
