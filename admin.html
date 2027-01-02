@@ -66,6 +66,7 @@ button{cursor:pointer}
 .search{max-width:310px}
 .filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .filters input,.filters select{padding:11px 12px;border:1px solid var(--border);border-radius:7px;background:#fff;min-width:180px;flex:1}
+.employee-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.employee-form input,.employee-form select{width:100%;padding:11px;border:1px solid var(--border);border-radius:7px;background:#fff}.employee-form .form-actions{display:flex;align-items:end;gap:8px}@media(max-width:800px){.employee-form{grid-template-columns:1fr 1fr}}@media(max-width:560px){.employee-form{grid-template-columns:1fr}}
 .secondary{background:#fff;border:1px solid var(--border);padding:11px 15px;border-radius:7px;font-weight:bold;color:var(--text)}
 .secondary:hover{border-color:var(--gold)}
 .result-count{font-size:12px;color:var(--muted);margin:0 0 10px}
@@ -142,6 +143,7 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     <button class="nav-btn active" data-page="overview">▦ Dashboard Overview</button>
     <button class="nav-btn" data-page="applications">▤ Internship Applications</button>
     <button class="nav-btn" data-page="enquiries">✉ Course Enquiries</button>
+    <button class="nav-btn" data-page="employees">♙ Employee Management</button>
     <button class="logout" id="logoutButton">Logout</button>
   </aside>
 
@@ -215,6 +217,29 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
         <div id="enquiriesTable"></div>
       </div>
     </div>
+
+    <div id="employeesPage" class="hidden">
+      <div class="panel">
+        <div class="panel-head"><h3>Add New Employee</h3></div>
+        <form id="employeeForm" class="employee-form">
+          <input id="employeeName" placeholder="Employee full name" required maxlength="120">
+          <input id="employeeEmail" type="email" placeholder="Email address (optional)" maxlength="160">
+          <input id="employeePhone" placeholder="Mobile number" maxlength="30">
+          <input id="employeeDesignation" placeholder="Designation" value="Sales Executive" required maxlength="100">
+          <div><label class="detail-label" for="employeeJoiningDate">Joining date</label><input id="employeeJoiningDate" type="date"></div>
+          <div class="form-actions"><button class="primary" id="addEmployeeButton" type="submit">Add Employee</button><span id="employeeFormMessage" class="muted" style="font-size:12px"></span></div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Directory</h3><button class="secondary" id="refreshEmployees" type="button">Refresh Employees</button></div>
+        <div id="employeesTable"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Performance</h3></div>
+        <div id="employeePerformanceTable"></div>
+        <p class="sales-note">Conversion percentage is calculated as converted assigned enquiries divided by all enquiries assigned to that employee. It does not represent verified fee payments.</p>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -245,6 +270,8 @@ const API = "https://aiun-backend.onrender.com";
 let token = sessionStorage.getItem("aiun_admin_token");
 let applications = [];
 let enquiries = [];
+let employees = [];
+let employeePerformance = [];
 
 const el = id => document.getElementById(id);
 const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -310,19 +337,24 @@ async function openDashboard() {
 }
 
 async function loadAll() {
-  const [a, e] = await Promise.all([
+  const [a, e, emp, perf] = await Promise.all([
     request("/api/admin/applications"),
-    request("/api/admin/enquiries")
+    request("/api/admin/enquiries"),
+    request("/api/admin/employees"),
+    request("/api/admin/employee-performance")
   ]);
   applications = a.applications || [];
   enquiries = e.enquiries || [];
+  employees = emp.employees || [];
+  employeePerformance = perf.performance || [];
   renderOverview();
   renderApplications();
   renderEnquiries();
+  renderEmployees();
 }
 
 function showPage(page) {
-  ["overview","applications","enquiries"].forEach(name => {
+  ["overview","applications","enquiries","employees"].forEach(name => {
     el(name + "Page").classList.toggle("hidden", name !== page);
   });
   document.querySelectorAll(".nav-btn").forEach(button => {
@@ -331,8 +363,10 @@ function showPage(page) {
   el("pageTitle").textContent = {
     overview:"Dashboard Overview",
     applications:"Internship Applications",
-    enquiries:"Course Enquiries"
+    enquiries:"Course Enquiries",
+    employees:"Employee Management"
   }[page];
+  if (page === "employees") renderEmployees();
 }
 
 document.querySelectorAll(".nav-btn").forEach(button => {
@@ -447,7 +481,7 @@ document.addEventListener("keydown", event => {
 function enquiryTable(rows) {
   if (!rows.length) return '<div class="empty">No enquiries found.</div>';
   return `<div class="table-wrap"><table>
-    <thead><tr><th>Name</th><th>Contact</th><th>Enquiry Type</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Name</th><th>Contact</th><th>Enquiry Type</th><th>Date</th><th>Assigned To</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>${rows.map(e => {
       const status = e.status || "new";
       const phoneDigits = String(e.phone || "").replace(/[^+\d]/g, "");
@@ -456,12 +490,117 @@ function enquiryTable(rows) {
         <td>${e.email ? `<a class="contact-link" href="mailto:${safe(e.email)}">${safe(e.email)}</a>` : "—"}<br>${phoneDigits ? `<a class="contact-link" href="tel:${safe(phoneDigits)}">${safe(e.phone)}</a>` : safe(e.phone || "—")}</td>
         <td>${safe(e.enquiry_type)}</td>
         <td>${safe(dateText(e.created_at))}</td>
+        <td><select aria-label="Assign enquiry to employee" onchange="assignEnquiry(${Number(e.id)},this.value)">
+          <option value="">Unassigned</option>
+          ${employees.filter(emp => emp.is_active).map(emp => `<option value="${Number(emp.id)}" ${Number(e.assigned_employee_id)===Number(emp.id)?"selected":""}>${safe(emp.name)}</option>`).join("")}
+        </select></td>
         <td><select aria-label="Enquiry status" onchange="updateEnquiryStatus(${Number(e.id)},this.value)">
           ${[["new","New"],["contacted","Contacted"],["interested","Interested"],["converted","Converted"],["not_interested","Not Interested"]].map(([v,label]) => `<option value="${v}" ${v===status?"selected":""}>${label}</option>`).join("")}
         </select></td>
         <td><button class="action-btn" type="button" onclick="viewEnquiry(${Number(e.id)})">View Details</button></td>
       </tr>`;
     }).join("")}</tbody></table></div>`;
+}
+
+function renderEmployees() {
+  const active = employees.filter(e => e.is_active);
+  if (!employees.length) {
+    el("employeesTable").innerHTML = '<div class="empty">No employees added yet. Use the form above to add your first employee.</div>';
+  } else {
+    el("employeesTable").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Contact</th><th>Designation</th><th>Joining Date</th><th>Assigned Leads</th><th>Converted</th><th>Status</th><th>Actions</th></tr></thead><tbody>${employees.map(emp => `<tr>
+      <td><strong>${safe(emp.name)}</strong><br><span class="muted">ID: ${Number(emp.id)}</span></td>
+      <td>${safe(emp.email || "—")}<br>${safe(emp.phone || "—")}</td>
+      <td>${safe(emp.designation)}</td><td>${safe(emp.joining_date ? String(emp.joining_date).slice(0,10) : "—")}</td>
+      <td>${Number(emp.assigned_leads || 0)}</td><td>${Number(emp.converted_leads || 0)}</td>
+      <td><span class="status ${emp.is_active ? "accepted" : "rejected"}">${emp.is_active ? "Active" : "Inactive"}</span></td>
+      <td><button class="action-btn" type="button" onclick="editEmployee(${Number(emp.id)})">Edit</button> ${emp.is_active ? `<button class="action-btn" type="button" onclick="deactivateEmployee(${Number(emp.id)})">Deactivate</button>` : ""}</td>
+    </tr>`).join("")}</tbody></table></div>`;
+  }
+
+  if (!employeePerformance.length) {
+    el("employeePerformanceTable").innerHTML = '<div class="empty">Performance will appear after employees are added and leads are assigned.</div>';
+  } else {
+    el("employeePerformanceTable").innerHTML = `<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Total Leads</th><th>New</th><th>Contacted</th><th>Interested</th><th>Converted</th><th>Not Interested</th><th>Conversion</th></tr></thead><tbody>${employeePerformance.map(p => `<tr><td><strong>${safe(p.name)}</strong><br><span class="muted">${safe(p.designation)}${p.is_active ? "" : " · Inactive"}</span></td><td>${Number(p.total_leads || 0)}</td><td>${Number(p.new_leads || 0)}</td><td>${Number(p.contacted_leads || 0)}</td><td>${Number(p.interested_leads || 0)}</td><td>${Number(p.converted_leads || 0)}</td><td>${Number(p.not_interested_leads || 0)}</td><td><strong>${Number(p.conversion_percentage || 0)}%</strong></td></tr>`).join("")}</tbody></table></div>`;
+  }
+  // Keep the assignment selectors in sync with the current active employee list.
+  if (el("enquiriesPage") && !el("enquiriesPage").classList.contains("hidden")) renderEnquiries();
+}
+
+el("employeeForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = el("addEmployeeButton");
+  button.disabled = true;
+  el("employeeFormMessage").textContent = "Saving employee...";
+  try {
+    await request("/api/admin/employees", {
+      method:"POST",
+      body:JSON.stringify({
+        name:el("employeeName").value.trim(),
+        email:el("employeeEmail").value.trim(),
+        phone:el("employeePhone").value.trim(),
+        designation:el("employeeDesignation").value.trim(),
+        joining_date:el("employeeJoiningDate").value || null
+      })
+    });
+    el("employeeForm").reset();
+    el("employeeDesignation").value = "Sales Executive";
+    el("employeeFormMessage").textContent = "Employee added successfully.";
+    await loadAll();
+  } catch (error) {
+    el("employeeFormMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function editEmployee(id) {
+  const emp = employees.find(item => Number(item.id) === Number(id));
+  if (!emp) return alert("Employee not found. Please refresh.");
+  const name = prompt("Employee name:", emp.name);
+  if (name === null) return;
+  const email = prompt("Email address (leave blank if none):", emp.email || "");
+  if (email === null) return;
+  const phone = prompt("Mobile number:", emp.phone || "");
+  if (phone === null) return;
+  const designation = prompt("Designation:", emp.designation || "Sales Executive");
+  if (designation === null) return;
+  try {
+    await request(`/api/admin/employees/${id}`, {
+      method:"PATCH", body:JSON.stringify({name,email,phone,designation})
+    });
+    await loadAll();
+    alert("Employee updated successfully.");
+  } catch (error) { alert(error.message); }
+}
+
+async function deactivateEmployee(id) {
+  const emp = employees.find(item => Number(item.id) === Number(id));
+  if (!emp || !confirm(`Deactivate ${emp.name}? Their existing assigned leads will remain in the system.`)) return;
+  try {
+    await request(`/api/admin/employees/${id}/deactivate`, {method:"PATCH",body:JSON.stringify({})});
+    await loadAll();
+    alert("Employee deactivated. Their lead history has been preserved.");
+  } catch (error) { alert(error.message); }
+}
+
+async function assignEnquiry(id, employeeValue) {
+  const employeeId = employeeValue ? Number(employeeValue) : null;
+  try {
+    await request(`/api/admin/enquiries/${id}/assign`, {
+      method:"PATCH", body:JSON.stringify({employee_id:employeeId})
+    });
+    const enquiry = enquiries.find(item => Number(item.id) === Number(id));
+    const employee = employees.find(item => Number(item.id) === employeeId);
+    if (enquiry) {
+      enquiry.assigned_employee_id = employeeId;
+      enquiry.assigned_employee_name = employee ? employee.name : null;
+    }
+    await loadAll();
+    alert(employee ? `Lead assigned to ${employee.name}.` : "Lead assignment removed.");
+  } catch (error) {
+    alert(error.message);
+    await loadAll();
+  }
 }
 
 function getFilteredEnquiries() {
@@ -489,6 +628,7 @@ function viewEnquiry(id) {
   el("enquiryDetails").innerHTML = [
     detailItem("Email", e.email), detailItem("Phone", e.phone),
     detailItem("Enquiry Type / Course", e.enquiry_type), detailItem("Current Status", e.status || "new"),
+    detailItem("Assigned Employee", e.assigned_employee_name || "Unassigned"),
     detailItem("Message", e.message, true)
   ].join("");
   const phoneDigits = String(e.phone || "").replace(/[^+\d]/g, "");
@@ -622,6 +762,10 @@ function logout() {
 }
 
 el("logoutButton").addEventListener("click", logout);
+el("refreshEmployees").addEventListener("click", async () => {
+  try { await loadAll(); alert("Employee and performance data refreshed."); }
+  catch (error) { alert(error.message); }
+});
 el("refreshDashboard").addEventListener("click", async () => {
   const button = el("refreshDashboard");
   button.disabled = true;
