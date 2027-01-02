@@ -146,6 +146,7 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     <button class="nav-btn" data-page="employees">♙ Employee Management</button>
     <button class="nav-btn" data-page="followups">◷ Follow-up Monitoring</button>
     <button class="nav-btn" data-page="dailyActivity">▤ Daily Employee Activity</button>
+    <button class="nav-btn" data-page="monthlyPerformance">▦ Monthly Performance</button>
     <button class="logout" id="logoutButton">Logout</button>
   </aside>
 
@@ -283,6 +284,23 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
         <p class="sales-note">Follow-ups completed means follow-up notes logged on the selected date. Lead and status totals reflect current records, not only changes made on that date. Pending and overdue counts use the latest follow-up date for each currently assigned lead.</p>
       </div>
     </div>
+
+    <div id="monthlyPerformancePage" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Monthly Employee Performance</h3><p class="sales-note">Monthly lead and follow-up summary for each employee.</p></div>
+          <div class="filters" style="margin:0">
+            <input type="month" id="monthlyReportMonth" aria-label="Report month">
+            <button class="secondary" id="refreshMonthlyPerformance" type="button">Load Report</button>
+            <button class="secondary" id="exportMonthlyPerformance" type="button" disabled>Export to Excel (CSV)</button>
+          </div>
+        </div>
+        <div id="monthlyPerformanceSummary" class="sales-cards"></div>
+        <p id="monthlyPerformanceMessage" class="result-count"></p>
+        <div id="monthlyPerformanceTable"><div class="empty">Select Load Report to view monthly performance.</div></div>
+        <p class="sales-note">Monthly leads are leads created during the selected month and currently assigned to each employee. Lead statuses reflect current records, not historical status changes. Follow-ups are notes logged during the selected month. Pending and overdue counts use the latest follow-up date for those monthly leads. Attendance and incentives are not included.</p>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -401,7 +419,7 @@ async function loadAll() {
 }
 
 function showPage(page) {
-  ["overview","applications","enquiries","employees","followups","dailyActivity"].forEach(name => {
+  ["overview","applications","enquiries","employees","followups","dailyActivity","monthlyPerformance"].forEach(name => {
     el(name + "Page").classList.toggle("hidden", name !== page);
   });
   document.querySelectorAll(".nav-btn").forEach(button => {
@@ -412,11 +430,16 @@ function showPage(page) {
     applications:"Internship Applications",
     enquiries:"Course Enquiries",
     employees:"Employee Management",
-    followups:"Follow-up Monitoring"
+    followups:"Follow-up Monitoring",
+    dailyActivity:"Daily Employee Activity",
+    monthlyPerformance:"Monthly Employee Performance"
   }[page];
   if (page === "employees") renderEmployees();
   if (page === "dailyActivity") loadDailyActivity().catch(error => {
     el("dailyActivityMessage").textContent = error.message;
+  });
+  if (page === "monthlyPerformance") loadMonthlyPerformance().catch(error => {
+    el("monthlyPerformanceMessage").textContent = error.message;
   });
   if (page === "followups") loadFollowups().catch(error => {
     el("followupsTable").innerHTML = `<div class="empty">${safe(error.message)}</div>`;
@@ -763,6 +786,100 @@ el("exportDailyActivity").addEventListener("click", () => {
   const link = document.createElement("a");
   link.href = url;
   link.download = `AIUN_Daily_Employee_Activity_${dailyActivityReportDate}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
+
+// -------------------- MONTHLY EMPLOYEE PERFORMANCE REPORT --------------------
+let monthlyPerformanceRows = [];
+let monthlyPerformanceReportMonth = "";
+
+function localMonthInputValue() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+async function loadMonthlyPerformance() {
+  const monthInput = el("monthlyReportMonth");
+  if (!monthInput.value) monthInput.value = localMonthInputValue();
+  el("monthlyPerformanceMessage").textContent = "Loading report...";
+  el("monthlyPerformanceTable").innerHTML = '<div class="empty">Loading monthly performance...</div>';
+  const data = await request("/api/admin/monthly-employee-performance?month=" + encodeURIComponent(monthInput.value));
+  const rows = data.report || [];
+  monthlyPerformanceRows = rows;
+  monthlyPerformanceReportMonth = data.report_month || monthInput.value;
+  el("exportMonthlyPerformance").disabled = rows.length === 0;
+
+  const totals = rows.reduce((a, r) => {
+    ["monthly_leads","followups_logged","interested_leads","converted_leads","pending_followups","overdue_followups"].forEach(k => a[k] += Number(r[k] || 0));
+    return a;
+  }, {monthly_leads:0,followups_logged:0,interested_leads:0,converted_leads:0,pending_followups:0,overdue_followups:0});
+  const cards = [
+    ["Monthly Leads", totals.monthly_leads],
+    ["Follow-ups Logged", totals.followups_logged],
+    ["Interested Leads", totals.interested_leads],
+    ["Converted Leads", totals.converted_leads],
+    ["Pending Follow-ups", totals.pending_followups],
+    ["Overdue Follow-ups", totals.overdue_followups]
+  ];
+  el("monthlyPerformanceSummary").innerHTML = cards.map(([label,value]) =>
+    `<div class="sales-card"><div class="label">${label}</div><div class="number">${value}</div></div>`
+  ).join("");
+  el("monthlyPerformanceMessage").textContent = `${rows.length} employee record(s) · Report month: ${safe(monthlyPerformanceReportMonth)}`;
+  if (!rows.length) {
+    el("monthlyPerformanceTable").innerHTML = '<div class="empty">No employee records found.</div>';
+    return;
+  }
+  el("monthlyPerformanceTable").innerHTML = `<div class="table-wrap"><table><thead><tr>
+    <th>Employee</th><th>Designation</th><th>Monthly Leads</th><th>Follow-ups</th>
+    <th>New</th><th>Contacted</th><th>Interested</th><th>Converted</th>
+    <th>Not Interested</th><th>Conversion %</th><th>Pending</th><th>Overdue</th><th>Status</th>
+    </tr></thead><tbody>${rows.map(r => `<tr>
+      <td><strong>${safe(r.employee_name)}</strong></td>
+      <td>${safe(r.designation || "—")}</td>
+      <td>${Number(r.monthly_leads || 0)}</td>
+      <td>${Number(r.followups_logged || 0)}</td>
+      <td>${Number(r.new_leads || 0)}</td>
+      <td>${Number(r.contacted_leads || 0)}</td>
+      <td>${Number(r.interested_leads || 0)}</td>
+      <td>${Number(r.converted_leads || 0)}</td>
+      <td>${Number(r.not_interested_leads || 0)}</td>
+      <td>${Number(r.conversion_percentage || 0).toFixed(2)}%</td>
+      <td>${Number(r.pending_followups || 0)}</td>
+      <td>${Number(r.overdue_followups || 0)}</td>
+      <td>${r.is_active ? "Active" : "Inactive"}</td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+el("refreshMonthlyPerformance").addEventListener("click", () => {
+  loadMonthlyPerformance().catch(error => {
+    el("monthlyPerformanceMessage").textContent = error.message;
+    el("monthlyPerformanceTable").innerHTML = '<div class="empty">Unable to load monthly report.</div>';
+  });
+});
+
+el("exportMonthlyPerformance").addEventListener("click", () => {
+  if (!monthlyPerformanceRows.length) return;
+  const headers = ["Employee","Designation","Monthly Leads","Follow-ups Logged","New","Contacted","Interested","Converted","Not Interested","Conversion %","Pending Follow-ups","Overdue Follow-ups","Status"];
+  const keys = ["employee_name","designation","monthly_leads","followups_logged","new_leads","contacted_leads","interested_leads","converted_leads","not_interested_leads","conversion_percentage","pending_followups","overdue_followups","is_active"];
+  const lines = [headers.map(csvCell).join(",")];
+  monthlyPerformanceRows.forEach(row => {
+    const values = keys.map(key => {
+      if (key === "is_active") return row[key] ? "Active" : "Inactive";
+      if (key === "conversion_percentage") return `${Number(row[key] || 0).toFixed(2)}%`;
+      if (key === "employee_name" || key === "designation") return row[key] || "";
+      return Number(row[key] || 0);
+    });
+    lines.push(values.map(csvCell).join(","));
+  });
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `AIUN_Monthly_Employee_Performance_${monthlyPerformanceReportMonth}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();
