@@ -144,6 +144,7 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
     <button class="nav-btn" data-page="applications">▤ Internship Applications</button>
     <button class="nav-btn" data-page="enquiries">✉ Course Enquiries</button>
     <button class="nav-btn" data-page="employees">♙ Employee Management</button>
+    <button class="nav-btn" data-page="followups">◷ Follow-up Monitoring</button>
     <button class="logout" id="logoutButton">Logout</button>
   </aside>
 
@@ -240,6 +241,30 @@ td select{padding:7px;border:1px solid var(--border);border-radius:6px;backgroun
         <p class="sales-note">Conversion percentage is calculated as converted assigned enquiries divided by all enquiries assigned to that employee. It does not represent verified fee payments.</p>
       </div>
     </div>
+
+    <div id="followupsPage" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h3>Follow-up Monitoring</h3><p class="sales-note">Latest follow-up recorded for each currently assigned lead.</p></div>
+          <button class="secondary" id="refreshFollowups" type="button">Refresh Follow-ups</button>
+        </div>
+        <div class="sales-cards">
+          <div class="sales-card"><div class="label">Overdue</div><div class="number" id="overdueFollowups">0</div></div>
+          <div class="sales-card"><div class="label">Due Today</div><div class="number" id="todayFollowups">0</div></div>
+          <div class="sales-card"><div class="label">Upcoming</div><div class="number" id="upcomingFollowups">0</div></div>
+          <div class="sales-card"><div class="label">No Date Set</div><div class="number" id="undatedFollowups">0</div></div>
+        </div>
+        <div class="filters">
+          <input id="followupSearch" class="search" placeholder="Search customer, employee or notes..." aria-label="Search follow-ups">
+          <select id="followupEmployeeFilter" aria-label="Filter by employee"><option value="all">All employees</option></select>
+          <select id="followupStatusFilter" aria-label="Filter by follow-up status">
+            <option value="all">All follow-ups</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="upcoming">Upcoming</option><option value="no_date">No date set</option>
+          </select>
+        </div>
+        <p id="followupResultCount" class="result-count"></p>
+        <div id="followupsTable"><div class="empty">Loading follow-ups...</div></div>
+      </div>
+    </div>
   </main>
 </section>
 
@@ -272,6 +297,7 @@ let applications = [];
 let enquiries = [];
 let employees = [];
 let employeePerformance = [];
+let followups = [];
 
 const el = id => document.getElementById(id);
 const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -351,10 +377,13 @@ async function loadAll() {
   renderApplications();
   renderEnquiries();
   renderEmployees();
+  if (!el("followupsPage").classList.contains("hidden")) {
+    await loadFollowups();
+  }
 }
 
 function showPage(page) {
-  ["overview","applications","enquiries","employees"].forEach(name => {
+  ["overview","applications","enquiries","employees","followups"].forEach(name => {
     el(name + "Page").classList.toggle("hidden", name !== page);
   });
   document.querySelectorAll(".nav-btn").forEach(button => {
@@ -364,9 +393,13 @@ function showPage(page) {
     overview:"Dashboard Overview",
     applications:"Internship Applications",
     enquiries:"Course Enquiries",
-    employees:"Employee Management"
+    employees:"Employee Management",
+    followups:"Follow-up Monitoring"
   }[page];
   if (page === "employees") renderEmployees();
+  if (page === "followups") loadFollowups().catch(error => {
+    el("followupsTable").innerHTML = `<div class="empty">${safe(error.message)}</div>`;
+  });
 }
 
 document.querySelectorAll(".nav-btn").forEach(button => {
@@ -529,6 +562,92 @@ function renderEmployees() {
   // Keep the assignment selectors in sync with the current active employee list.
   if (el("enquiriesPage") && !el("enquiriesPage").classList.contains("hidden")) renderEnquiries();
 }
+
+function dateOnly(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+async function loadFollowups() {
+  el("followupsTable").innerHTML = '<div class="empty">Loading follow-ups...</div>';
+  const data = await request("/api/admin/followup-monitoring");
+  followups = data.followups || [];
+  populateFollowupEmployeeFilter();
+  renderFollowups();
+}
+
+function populateFollowupEmployeeFilter() {
+  const select = el("followupEmployeeFilter");
+  const current = select.value;
+  const names = [...new Map(followups.map(f => [String(f.employee_id), {id:f.employee_id,name:f.employee_name}])).values()]
+    .sort((a,b) => String(a.name).localeCompare(String(b.name)));
+  select.innerHTML = '<option value="all">All employees</option>' + names.map(e => `<option value="${Number(e.id)}">${safe(e.name)}</option>`).join("");
+  select.value = names.some(e => String(e.id) === current) ? current : "all";
+}
+
+function getFilteredFollowups() {
+  const query = el("followupSearch").value.trim().toLowerCase();
+  const employee = el("followupEmployeeFilter").value;
+  const status = el("followupStatusFilter").value;
+  return followups.filter(f => {
+    const matchesText = [f.customer_name, f.phone, f.employee_name, f.notes]
+      .some(value => String(value || "").toLowerCase().includes(query));
+    const matchesEmployee = employee === "all" || String(f.employee_id) === employee;
+    const matchesStatus = status === "all" || f.followup_status === status;
+    return matchesText && matchesEmployee && matchesStatus;
+  });
+}
+
+function renderFollowups() {
+  const count = status => followups.filter(f => f.followup_status === status).length;
+  el("overdueFollowups").textContent = count("overdue");
+  el("todayFollowups").textContent = count("today");
+  el("upcomingFollowups").textContent = count("upcoming");
+  el("undatedFollowups").textContent = count("no_date");
+
+  const rows = getFilteredFollowups();
+  el("followupResultCount").textContent = `Showing ${rows.length} of ${followups.length} latest lead follow-ups`;
+  if (!rows.length) {
+    el("followupsTable").innerHTML = '<div class="empty">No follow-ups match these filters.</div>';
+    return;
+  }
+
+  const labels = {overdue:"Overdue",today:"Due Today",upcoming:"Upcoming",no_date:"No Date Set"};
+  el("followupsTable").innerHTML = `<div class="table-wrap"><table><thead><tr>
+    <th>Customer</th><th>Employee</th><th>Latest Notes</th><th>Next Follow-up</th><th>Follow-up Status</th><th>Lead Status</th><th>Last Updated</th>
+    </tr></thead><tbody>${rows.map(f => {
+      const phone = String(f.phone || "").replace(/[^+\d]/g, "");
+      const status = labels[f.followup_status] || "No Date Set";
+      return `<tr>
+        <td><strong>${safe(f.customer_name)}</strong><br><span class="muted">Lead ID: ${Number(f.lead_id)}</span><br>${phone ? `<a class="contact-link" href="tel:${safe(phone)}">${safe(f.phone)}</a>` : "—"}</td>
+        <td>${safe(f.employee_name)}</td>
+        <td style="white-space:pre-wrap;min-width:220px">${safe(f.notes || "—")}</td>
+        <td>${safe(dateOnly(f.next_follow_up_date) || "—")}</td>
+        <td><span class="status ${safe(f.followup_status)}">${safe(status)}</span></td>
+        <td><span class="status ${safe(f.lead_status || "new")}">${safe(String(f.lead_status || "new").replaceAll("_", " "))}</span></td>
+        <td>${safe(dateText(f.last_updated))}</td>
+      </tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+el("followupSearch").addEventListener("input", renderFollowups);
+el("followupEmployeeFilter").addEventListener("change", renderFollowups);
+el("followupStatusFilter").addEventListener("change", renderFollowups);
+el("refreshFollowups").addEventListener("click", async () => {
+  const button = el("refreshFollowups");
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+  try {
+    await loadFollowups();
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh Follow-ups";
+  }
+});
 
 el("employeeForm").addEventListener("submit", async event => {
   event.preventDefault();
