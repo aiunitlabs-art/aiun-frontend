@@ -513,7 +513,11 @@ function renderEmployees() {
       <td>${safe(emp.designation)}</td><td>${safe(emp.joining_date ? String(emp.joining_date).slice(0,10) : "—")}</td>
       <td>${Number(emp.assigned_leads || 0)}</td><td>${Number(emp.converted_leads || 0)}</td>
       <td><span class="status ${emp.is_active ? "accepted" : "rejected"}">${emp.is_active ? "Active" : "Inactive"}</span></td>
-      <td><button class="action-btn" type="button" onclick="editEmployee(${Number(emp.id)})">Edit</button> ${emp.is_active ? `<button class="action-btn" type="button" onclick="deactivateEmployee(${Number(emp.id)})">Deactivate</button>` : ""}</td>
+      <td>
+  <button class="action-btn" type="button" onclick="editEmployee(${Number(emp.id)})">Edit</button>
+  ${emp.is_active && emp.email ? `<button class="action-btn" type="button" onclick="setEmployeePassword(${Number(emp.id)})">Set / Reset Login</button>` : ""}
+  ${emp.is_active ? `<button class="action-btn" type="button" onclick="deactivateEmployee(${Number(emp.id)})">Deactivate</button>` : ""}
+</td>
     </tr>`).join("")}</tbody></table></div>`;
   }
 
@@ -571,6 +575,51 @@ async function editEmployee(id) {
     await loadAll();
     alert("Employee updated successfully.");
   } catch (error) { alert(error.message); }
+}
+
+async function setEmployeePassword(id) {
+  const emp = employees.find(item => Number(item.id) === Number(id));
+
+  if (!emp) {
+    return alert("Employee not found. Please refresh.");
+  }
+
+  if (!emp.email) {
+    return alert("Add an employee email address before setting up login.");
+  }
+
+  const password = prompt(
+    `Enter a temporary login password for ${emp.name}.\nMinimum 10 characters.`
+  );
+
+  if (password === null) return;
+
+  if (password.length < 10) {
+    return alert("Password must contain at least 10 characters.");
+  }
+
+  const confirmation = prompt("Enter the same password again to confirm.");
+
+  if (confirmation === null) return;
+
+  if (password !== confirmation) {
+    return alert("Passwords do not match.");
+  }
+
+  try {
+    await request(`/api/admin/employees/${id}/password`, {
+      method: "PATCH",
+      body: JSON.stringify({ password })
+    });
+
+    alert(
+      `Login enabled successfully for ${emp.name}.\n\n` +
+      `Login email: ${emp.email}\n` +
+      `Share the temporary password securely with the employee.`
+    );
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
 async function deactivateEmployee(id) {
