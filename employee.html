@@ -1,0 +1,480 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIUN IT LABS | Employee Portal</title>
+<style>
+:root {
+  --primary:#14213d;
+  --gold:#d6a84f;
+  --bg:#f4f6fa;
+  --text:#202938;
+  --muted:#687386;
+  --white:#fff;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+button,input,select { font:inherit; }
+button { cursor:pointer; }
+.login-wrap {
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.login-card {
+  background:white;
+  width:100%;
+  max-width:410px;
+  padding:32px;
+  border-radius:16px;
+  box-shadow:0 10px 35px #14213d18;
+}
+.brand {
+  color:var(--primary);
+  font-size:25px;
+  font-weight:800;
+  text-align:center;
+}
+.brand span { color:var(--gold); }
+.subtitle {
+  text-align:center;
+  color:var(--muted);
+  margin:10px 0 26px;
+}
+label {
+  display:block;
+  font-size:13px;
+  font-weight:700;
+  margin:15px 0 7px;
+}
+input,select {
+  width:100%;
+  padding:12px;
+  border:1px solid #dce1e9;
+  border-radius:8px;
+  background:white;
+}
+.primary-btn {
+  background:var(--primary);
+  color:white;
+  border:0;
+  border-radius:8px;
+  padding:12px 17px;
+  font-weight:700;
+}
+.login-btn { width:100%; margin-top:22px; }
+.error {
+  color:#b42318;
+  font-size:13px;
+  margin-top:12px;
+}
+.hidden { display:none!important; }
+header {
+  background:var(--primary);
+  color:white;
+  padding:17px 5%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+header .brand { color:white; text-align:left; font-size:20px; }
+header button {
+  background:transparent;
+  border:1px solid #ffffff80;
+  color:white;
+  padding:9px 14px;
+  border-radius:7px;
+}
+main {
+  max-width:1200px;
+  margin:auto;
+  padding:25px 18px;
+}
+.welcome {
+  margin-bottom:22px;
+}
+.welcome h2 { margin-bottom:5px; }
+.muted { color:var(--muted); }
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+  margin:20px 0;
+}
+.stat,.panel {
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 3px 14px #14213d0b;
+}
+.stat small { color:var(--muted); }
+.stat strong {
+  display:block;
+  font-size:27px;
+  margin-top:9px;
+}
+.panel { margin-top:20px; }
+.panel h3 { margin-top:0; }
+.toolbar {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:16px;
+}
+.toolbar select { max-width:230px; }
+.lead-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.lead {
+  border:1px solid #e7eaf0;
+  padding:17px;
+  border-radius:10px;
+}
+.lead h4 { margin:0 0 9px; }
+.lead p {
+  font-size:13px;
+  color:var(--muted);
+  margin:7px 0;
+  overflow-wrap:anywhere;
+}
+.actions {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:14px;
+}
+.actions a,.actions button {
+  text-decoration:none;
+  border:0;
+  border-radius:7px;
+  padding:9px 12px;
+  font-size:12px;
+  font-weight:700;
+}
+.call { background:#e8f1ff;color:#174ea6; }
+.whatsapp { background:#e5f7ec;color:#137333; }
+.status { background:#fff3d8;color:#805500; }
+.status-select { margin-top:12px; }
+.empty {
+  text-align:center;
+  padding:35px;
+  color:var(--muted);
+}
+@media(max-width:700px) {
+  .stats { grid-template-columns:repeat(2,1fr); }
+  .lead-list { grid-template-columns:1fr; }
+  header { padding:15px; }
+  main { padding:18px 12px; }
+}
+</style>
+</head>
+<body>
+
+<section id="loginSection" class="login-wrap">
+  <div class="login-card">
+    <div class="brand">AIUN <span>IT LABS</span></div>
+    <p class="subtitle">Employee Login Portal</p>
+
+    <form id="loginForm">
+      <label for="email">Employee Email</label>
+      <input id="email" type="email" required autocomplete="username"
+        placeholder="Enter your registered email">
+
+      <label for="password">Password</label>
+      <input id="password" type="password" required
+        autocomplete="current-password" placeholder="Enter password">
+
+      <button class="primary-btn login-btn" id="loginButton" type="submit">
+        Login to Employee Portal
+      </button>
+      <div id="loginError" class="error"></div>
+    </form>
+  </div>
+</section>
+
+<section id="portalSection" class="hidden">
+  <header>
+    <div class="brand">AIUN <span>IT LABS</span></div>
+    <button id="logoutButton" type="button">Logout</button>
+  </header>
+
+  <main>
+    <div class="welcome">
+      <h2 id="employeeName">Welcome</h2>
+      <div class="muted">Your personal lead management dashboard</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Total Assigned Leads</small><strong id="totalLeads">0</strong></div>
+      <div class="stat"><small>New Leads</small><strong id="newLeads">0</strong></div>
+      <div class="stat"><small>Contacted</small><strong id="contactedLeads">0</strong></div>
+      <div class="stat"><small>Interested</small><strong id="interestedLeads">0</strong></div>
+      <div class="stat"><small>Converted</small><strong id="convertedLeads">0</strong></div>
+      <div class="stat"><small>Not Interested</small><strong id="notInterestedLeads">0</strong></div>
+    </div>
+
+    <section class="panel">
+      <h3>My Assigned Leads</h3>
+      <div class="toolbar">
+        <input id="searchInput" placeholder="Search name, phone or email">
+        <select id="statusFilter">
+          <option value="all">All statuses</option>
+          <option value="new">New</option>
+          <option value="contacted">Contacted</option>
+          <option value="interested">Interested</option>
+          <option value="converted">Converted</option>
+          <option value="not_interested">Not Interested</option>
+        </select>
+        <button class="primary-btn" id="refreshButton" type="button">Refresh</button>
+      </div>
+      <div id="leadList" class="lead-list">
+        <div class="empty">Loading your leads...</div>
+      </div>
+    </section>
+  </main>
+</section>
+
+<script>
+const API_BASE = "https://aiun-backend.onrender.com";
+
+let token = sessionStorage.getItem("aiun_employee_token") || "";
+let leads = [];
+
+const $ = id => document.getElementById(id);
+
+async function api(path, options = {}) {
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (response.status === 401 || response.status === 403) {
+    logout();
+    throw new Error("Your session has expired or access is not permitted. Please log in again.");
+  }
+
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || "Request failed.");
+  }
+
+  return data;
+}
+
+function showPortal() {
+  $("loginSection").classList.add("hidden");
+  $("portalSection").classList.remove("hidden");
+}
+
+function showLogin() {
+  $("portalSection").classList.add("hidden");
+  $("loginSection").classList.remove("hidden");
+}
+
+function logout() {
+  token = "";
+  leads = [];
+  sessionStorage.removeItem("aiun_employee_token");
+  showLogin();
+}
+
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const button = $("loginButton");
+  const error = $("loginError");
+  error.textContent = "";
+  button.disabled = true;
+  button.textContent = "Signing in...";
+
+  try {
+    const data = await fetch(API_BASE + "/api/auth/employee-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: $("email").value.trim(),
+        password: $("password").value
+      })
+    });
+
+    const result = await data.json().catch(() => ({}));
+
+    if (!data.ok || !result.success || !result.token) {
+      throw new Error(result.message || "Login failed.");
+    }
+
+    token = result.token;
+    sessionStorage.setItem("aiun_employee_token", token);
+    $("password").value = "";
+
+    showPortal();
+    await loadDashboard();
+  } catch (err) {
+    error.textContent = err.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Login to Employee Portal";
+  }
+});
+
+async function loadDashboard() {
+  const data = await api("/api/employee/dashboard");
+
+  const employee = data.employee || {};
+  const summary = data.summary || {};
+
+  $("employeeName").textContent =
+    "Welcome, " + (employee.name || "Employee");
+
+  $("totalLeads").textContent = summary.total_leads ?? 0;
+  $("newLeads").textContent = summary.new_leads ?? 0;
+  $("contactedLeads").textContent = summary.contacted_leads ?? 0;
+  $("interestedLeads").textContent = summary.interested_leads ?? 0;
+  $("convertedLeads").textContent = summary.converted_leads ?? 0;
+  $("notInterestedLeads").textContent = summary.not_interested_leads ?? 0;
+
+  await loadLeads();
+}
+
+async function loadLeads() {
+  $("leadList").innerHTML = '<div class="empty">Loading leads...</div>';
+
+  const data = await api("/api/employee/leads");
+  leads = Array.isArray(data.leads) ? data.leads : [];
+  renderLeads();
+}
+
+function formatStatus(status) {
+  return ({
+    new:"New",
+    contacted:"Contacted",
+    interested:"Interested",
+    converted:"Converted",
+    not_interested:"Not Interested"
+  })[status] || status;
+}
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+function renderLeads() {
+  const query = $("searchInput").value.trim().toLowerCase();
+  const filter = $("statusFilter").value;
+
+  const filtered = leads.filter(lead => {
+    const matchesQuery = [
+      lead.name, lead.email, lead.phone, lead.enquiry_type, lead.message
+    ].some(value => String(value || "").toLowerCase().includes(query));
+
+    return matchesQuery &&
+      (filter === "all" || lead.status === filter);
+  });
+
+  if (!filtered.length) {
+    $("leadList").innerHTML =
+      '<div class="empty">No matching assigned leads found.</div>';
+    return;
+  }
+
+  $("leadList").innerHTML = filtered.map(lead => {
+    const phone = String(lead.phone || "").replace(/[^\d+]/g, "");
+    const whatsappNumber = phone.replace(/\D/g, "");
+
+    return `
+      <article class="lead">
+        <h4>${safe(lead.name || "Unnamed enquiry")}</h4>
+        <p><strong>Phone:</strong> ${safe(lead.phone || "Not provided")}</p>
+        <p><strong>Email:</strong> ${safe(lead.email || "Not provided")}</p>
+        <p><strong>Enquiry:</strong> ${safe(lead.enquiry_type || "Course enquiry")}</p>
+        <p><strong>Message:</strong> ${safe(lead.message || "No message")}</p>
+        <p><strong>Received:</strong> ${
+          lead.created_at ? safe(new Date(lead.created_at).toLocaleString()) : "—"
+        }</p>
+        <p><strong>Current status:</strong> ${safe(formatStatus(lead.status))}</p>
+
+        <div class="actions">
+          ${phone ? `<a class="call" href="tel:${safe(phone)}">Call</a>` : ""}
+          ${whatsappNumber ? `<a class="whatsapp" target="_blank" rel="noopener" href="https://wa.me/${safe(whatsappNumber)}">WhatsApp</a>` : ""}
+        </div>
+
+        <label for="status-${Number(lead.id)}">Update lead status</label>
+        <select class="status-select" id="status-${Number(lead.id)}">
+          <option value="new" ${lead.status==="new"?"selected":""}>New</option>
+          <option value="contacted" ${lead.status==="contacted"?"selected":""}>Contacted</option>
+          <option value="interested" ${lead.status==="interested"?"selected":""}>Interested</option>
+          <option value="converted" ${lead.status==="converted"?"selected":""}>Converted</option>
+          <option value="not_interested" ${lead.status==="not_interested"?"selected":""}>Not Interested</option>
+        </select>
+        <button class="primary-btn" style="margin-top:10px"
+          type="button" onclick="updateLeadStatus(${Number(lead.id)})">
+          Save Status
+        </button>
+      </article>
+    `;
+  }).join("");
+}
+
+async function updateLeadStatus(id) {
+  const select = $("status-" + id);
+  const status = select.value;
+
+  try {
+    await api("/api/employee/leads/" + id + "/status", {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    });
+
+    alert("Lead status updated successfully.");
+    await loadDashboard();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+$("searchInput").addEventListener("input", renderLeads);
+$("statusFilter").addEventListener("change", renderLeads);
+
+$("refreshButton").addEventListener("click", async () => {
+  try {
+    await loadDashboard();
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
+$("logoutButton").addEventListener("click", logout);
+
+if (token) {
+  showPortal();
+  loadDashboard().catch(error => {
+    alert(error.message);
+    logout();
+  });
+}
+</script>
+</body>
+</html>
